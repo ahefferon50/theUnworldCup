@@ -73,6 +73,7 @@ body{background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:13px
 .header{border-bottom:1px solid var(--border);padding:24px 0 16px}
 .header-sub{font-size:10px;letter-spacing:.2em;color:var(--fg3);text-transform:uppercase;margin-bottom:4px}
 .header-title{font-size:28px;font-weight:700;letter-spacing:-.03em;text-shadow:0 0 22px rgba(160,210,255,.22)}
+#snow{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:40}
 .lights{display:flex;justify-content:space-between;height:24px;padding:0 2px;overflow:hidden;background:linear-gradient(var(--fg3),var(--fg3)) top/100% 1px no-repeat}
 .bulb{width:7px;height:12px;margin-top:3px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 9px var(--c);opacity:.9;animation:twinkle var(--d) ease-in-out infinite;animation-delay:var(--dl)}
 .bulb.dead{background:#222;box-shadow:none;animation:none;opacity:.7}
@@ -191,6 +192,7 @@ button:disabled{opacity:.35;pointer-events:none}
 </style>
 </head>
 <body>
+<canvas id="snow" aria-hidden="true"></canvas>
 <div class="app">
   <div class="lights" id="lights" aria-hidden="true"></div>
   <div class="header">
@@ -252,9 +254,11 @@ button:disabled{opacity:.35;pointer-events:none}
       <div class="slabel">the tournament</div>
       <div id="tournamentPanel"></div>
       <div class="divider"></div>
-      <div class="slabel">league table</div>
-      <div id="standingsTable"></div>
-      <div class="divider"></div>
+      <div id="leagueTableWrap">
+        <div class="slabel">league table</div>
+        <div id="standingsTable"></div>
+        <div class="divider"></div>
+      </div>
       <div class="slabel">player of the match leaderboard</div>
       <div id="potmLeaderboard"></div>
     </div>
@@ -647,13 +651,13 @@ const TRAITS = [
     flavor:'Bodies packed from snow and animated by something that was only ever meant to be a joke.',
     mech:'Heavy +def, heavy −spd at generation. Cannot be marked injured.',
     statMod:{def:14, spd:-14}, injuryImmune:true },
-  { id:'feral_wilds', name:'Kin of the Wild Hunt', category:'trait',
+  { id:'feral_wilds', name:'Wild Hunt Kin', category:'trait',
     flavor:'They ride out on the longest nights and were never taught to stop.',
     mech:'+stm, −vis at generation. Much wider stat variance — boom-or-bust players.',
     statMod:{stm:10, vis:-10}, varianceMod:12 },
   { id:'twin_souled', name:'Twin-Wicked', category:'trait',
     flavor:'Two flames share every wick, and neither will say which is the guest.',
-    mech:'players are born with a second position.',
+    mech:'Small overall point penalty at generation. Some players are born with a second position.',
     poolMod:-10, twinPosition:true },
   { id:'blood_pact', name:'Bargain-Bound', category:'trait',
     flavor:'Strength granted by winter in exchange for a thing not named at the time.',
@@ -675,7 +679,7 @@ const TRAITS = [
     flavor:'A people governed by readings of the highest star, none of which they fully understand.',
     mech:'+vis, −spd at generation. Holiness has a mandatory floor — devotion to the star cannot be dumped for other gains.',
     statMod:{vis:10, spd:-10}, statFloor:{str:40} },
-  { id:'scavenger_clans', name:'Polar Bear Clans', category:'societal',
+  { id:'scavenger_clans', name:'Gleaner Clans', category:'societal',
     flavor:'Fewer in number, each of them raised on what the feast left behind.',
     mech:'Smaller squad (−4 players), but every player generated is stronger across the board.',
     squadSizeMod:-4, statMod:{spd:6, str:6, def:6, vis:6, stm:6} },
@@ -1373,6 +1377,7 @@ function renderLeague() {
 function renderStandings() {
   applyEventStyling();
   renderTournamentPanel();
+  const _ltw = document.getElementById('leagueTableWrap'); if (_ltw) _ltw.style.display = state.tournamentOnlyLeague ? 'none' : '';
   const tbl = document.getElementById('standingsTable'); if (!tbl) return;
   const ts = state.teams.map(t => {
     const games = (state.games||[]).filter(g=>g.homeId===t.id||g.awayId===t.id);
@@ -2072,7 +2077,66 @@ function renderTournamentPanel(targetId) {
 }
 
 // ── VISIBILITY TOGGLES (owner) ───────────────────────────────────────────────
+// ── SNOWFALL ─────────────────────────────────────────────────────────────────
+let _snow = null;
+function snowStart() {
+  if (_snow) return;
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = document.getElementById('snow'); if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d'); if (!ctx) return;
+  const st = { cv, ctx, flakes: [], raf: 0, w: 0, h: 0, dpr: 1, t: 0 };
+  const size = () => {
+    st.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    st.w = window.innerWidth || 900; st.h = window.innerHeight || 700;
+    cv.width = Math.floor(st.w * st.dpr); cv.height = Math.floor(st.h * st.dpr);
+    ctx.setTransform(st.dpr, 0, 0, st.dpr, 0, 0);
+    const want = Math.min(110, Math.max(35, Math.floor(st.w / 11)));
+    while (st.flakes.length < want) st.flakes.push(mkFlake(true));
+    st.flakes.length = want;
+  };
+  const mkFlake = (anywhere) => {
+    const r = 0.8 + Math.random() * 2.2;
+    return {
+      x: Math.random() * st.w, y: anywhere ? Math.random() * st.h : -6,
+      r, v: 0.25 + r * 0.32 + Math.random() * 0.25,       // bigger flakes fall faster (nearer)
+      ph: Math.random() * 6.28, sw: 0.3 + Math.random() * 0.9, a: 0.3 + Math.random() * 0.5,
+      ember: Math.random() < 0.012,                         // roughly one flake in eighty is not snow
+    };
+  };
+  const frame = () => {
+    st.t += 0.016;
+    ctx.clearRect(0, 0, st.w, st.h);
+    for (const f of st.flakes) {
+      f.y += f.v; f.x += Math.sin(st.t * f.sw + f.ph) * 0.35;
+      if (f.y > st.h + 6) { Object.assign(f, mkFlake(false)); }
+      if (f.x < -6) f.x = st.w + 6; else if (f.x > st.w + 6) f.x = -6;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832);
+      ctx.fillStyle = f.ember ? 'rgba(255,90,70,' + (f.a + 0.2) + ')' : 'rgba(235,245,255,' + f.a + ')';
+      ctx.fill();
+    }
+    st.raf = requestAnimationFrame(frame);
+  };
+  st.onResize = size;
+  window.addEventListener('resize', size);
+  size();
+  _snow = st;
+  st.raf = requestAnimationFrame(frame);
+}
+function snowStop() {
+  if (!_snow) return;
+  cancelAnimationFrame(_snow.raf);
+  window.removeEventListener('resize', _snow.onResize);
+  _snow.ctx.clearRect(0, 0, _snow.w, _snow.h);
+  _snow = null;
+}
+function toggleSnow() {
+  state.snowOff = !state.snowOff;
+  saveState(); render();
+  flash(state.snowOff ? 'the snow has stopped' : 'it is snowing');
+}
+
 function applyVisibility() {
+  if (state.snowOff) snowStop(); else snowStart();
   const hide = !!state.hidePlayersTab;
   const btn = document.getElementById('tabBtn-players'); if (btn) btn.style.display = hide ? 'none' : '';
   const pane = document.getElementById('tab-players');
@@ -2086,7 +2150,7 @@ function toggleHidePlayersTab() {
 function toggleTournamentOnly() {
   state.tournamentOnlyLeague = !state.tournamentOnlyLeague;
   saveState(); render();
-  flash(state.tournamentOnlyLeague ? 'the league tab now shows only the tournament' : 'the league tab shows everything again');
+  flash(state.tournamentOnlyLeague ? 'tournament mode on — league table and regular-season info hidden' : 'tournament mode off — everything is shown again');
 }
 function renderVisibilityOwner() {
   const el = document.getElementById('visibilityOwner'); if (!el) return;
@@ -2095,7 +2159,8 @@ function renderVisibilityOwner() {
     <button style="padding:6px 14px;font-size:10px" onclick="${fn}">${btnLabel}</button></div>`;
   el.innerHTML =
     row('players tab', state.hidePlayersTab ? 'hidden from everyone' : 'visible', state.hidePlayersTab ? 'var(--danger)' : 'var(--good)', state.hidePlayersTab ? 'show it' : 'hide it', 'toggleHidePlayersTab()') +
-    row('league tab', state.tournamentOnlyLeague ? 'tournament only — regular-season schedule, head-to-head and match log are hidden' : 'everything (regular season + tournament)', state.tournamentOnlyLeague ? 'var(--warn)' : 'var(--good)', state.tournamentOnlyLeague ? 'show everything' : 'tournament only', 'toggleTournamentOnly()') +
+    row('tournament mode', state.tournamentOnlyLeague ? 'on — the league tab and standings show only the tournament. the regular-season schedule, head-to-head and league table are hidden; match reports are kept (tournament matches only)' : 'off — everything is shown (regular season + tournament)', state.tournamentOnlyLeague ? 'var(--warn)' : 'var(--good)', state.tournamentOnlyLeague ? 'turn off' : 'turn on', 'toggleTournamentOnly()') +
+    row('snowfall', state.snowOff ? 'off' : 'falling (hidden automatically for visitors whose device asks for reduced motion)', state.snowOff ? 'var(--danger)' : 'var(--good)', state.snowOff ? 'let it snow' : 'stop the snow', 'toggleSnow()') +
     `<div style="font-size:10px;color:var(--fg3);line-height:1.6">hiding the players tab does not remove anything — you can still edit players from this owner tab.</div>`;
 }
 
@@ -2606,7 +2671,7 @@ function wizardStep1() {
     <div style="margin-bottom:18px"><div class="elabel" style="margin-bottom:6px">nation emblem</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${EMOJIS.map(e=>`<span onclick="raceWizard.emoji='${e}';renderRaceWizard()" style="font-size:24px;cursor:pointer;padding:4px 6px;border:2px solid ${e===w.emoji?'var(--fg)':'transparent'};border-radius:4px;line-height:1">${e}</span>`).join('')}</div></div>
     <div class="brow">
-      <button class="good" onclick="wizardNext(1)">next: design your nation →</button>
+      <button class="good" onclick="wizardNext(1)">next: design your race →</button>
       <button onclick="closeRaceWizard()">cancel</button>
     </div>`;
 }
