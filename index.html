@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>the unworld cup</title>
+<title>the unworld cup — the long night</title>
 <!-- Firebase Realtime Database — replace with your own config from console.firebase.google.com -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
@@ -56,6 +56,7 @@ const app = initializeApp(firebaseConfig);
       if (!state.stats) state.stats = window._defaultStats();
       if (!state.roundNum) state.roundNum = 0;
       if (!state.tactics) state.tactics = {};
+      if (!state.races) state.races = {};
       // Re-add any local games that haven't landed in Firebase yet
       if (localOnly.length) state.games = [...state.games, ...localOnly];
       render();
@@ -70,7 +71,12 @@ body{background:var(--bg);color:var(--fg);font-family:var(--mono);font-size:13px
 .app{max-width:960px;margin:0 auto;padding:0 16px 80px}
 .header{border-bottom:1px solid var(--border);padding:24px 0 16px}
 .header-sub{font-size:10px;letter-spacing:.2em;color:var(--fg3);text-transform:uppercase;margin-bottom:4px}
-.header-title{font-size:28px;font-weight:700;letter-spacing:-.03em}
+.header-title{font-size:28px;font-weight:700;letter-spacing:-.03em;text-shadow:0 0 22px rgba(160,210,255,.22)}
+.lights{display:flex;justify-content:space-between;height:24px;padding:0 2px;overflow:hidden;background:linear-gradient(var(--fg3),var(--fg3)) top/100% 1px no-repeat}
+.bulb{width:7px;height:12px;margin-top:3px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 9px var(--c);opacity:.9;animation:twinkle var(--d) ease-in-out infinite;animation-delay:var(--dl)}
+.bulb.dead{background:#222;box-shadow:none;animation:none;opacity:.7}
+@keyframes twinkle{0%,100%{opacity:.95}42%{opacity:.35}48%{opacity:1}58%{opacity:.2}}
+@media (prefers-reduced-motion:reduce){.bulb{animation:none}}
 .header-title span{color:var(--fg3);font-weight:400}
 .ticker{font-size:10px;color:var(--fg3);letter-spacing:.1em;padding:8px 0;border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden}
 .tabs{display:flex;border-bottom:1px solid var(--border);flex-wrap:wrap}
@@ -135,6 +141,19 @@ button:disabled{opacity:.35;pointer-events:none}
 .color-picker{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
 .sw{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:border-color .1s}
 .sw.sel{border-color:var(--fg)}
+.grow{display:grid;grid-template-columns:22px 1fr 28px 58px 34px 34px;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.grow:last-child{border-bottom:none}
+.bracket{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px}
+.bround{min-width:200px;flex:1}
+.bmatch{border:1px solid var(--border);background:var(--bg2);margin-bottom:8px}
+.bteam{display:flex;justify-content:space-between;gap:8px;padding:7px 8px;font-size:11px;border-bottom:1px solid var(--border)}
+.bmatch .bteam:last-of-type{border-bottom:none}
+.bteam.win{color:var(--good);font-weight:700}
+.bteam.lose{color:var(--fg3)}
+.trait-card{background:var(--bg3);border:1px solid var(--border);padding:10px;cursor:pointer;transition:border-color .1s,background .1s}
+.trait-card:hover{border-color:var(--fg3)}
+.trait-card.sel{border-color:var(--good);background:var(--bg2)}
+.trait-card.disabled{opacity:.35;cursor:not-allowed}
 .filter-bar{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
 .fbtn{padding:5px 12px;font-size:10px;letter-spacing:.1em}
 .fbtn.active{border-color:var(--fg);color:var(--fg)}
@@ -172,14 +191,14 @@ button:disabled{opacity:.35;pointer-events:none}
 </head>
 <body>
 <div class="app">
+  <div class="lights" id="lights" aria-hidden="true"></div>
   <div class="header">
-    <div class="header-sub" id="seasonSubtitle">fantasy football league // season 1</div>
+    <div class="header-sub" id="seasonSubtitle">midwinter tournament // the long night</div>
     <div class="header-title" id="leagueTitle">the <span>unworld</span> cup</div>
   </div>
   <div class="ticker" id="ticker">loading...</div>
   <div class="tabs">
     <button class="tab active" onclick="switchTab('players')">players</button>
-    <button class="tab" onclick="switchTab('draft')">draft</button>
     <button class="tab" onclick="switchTab('teams')">teams</button>
     <button class="tab" onclick="switchTab('league')">league</button>
     <button class="tab" onclick="switchTab('standings')">standings</button>
@@ -197,22 +216,6 @@ button:disabled{opacity:.35;pointer-events:none}
         <button class="fbtn" onclick="filterPlayers('goalie',this)">goalies</button>
       </div>
       <div class="pgrid" id="playerGrid"></div>
-    </div>
-  </div>
-
-  <div id="tab-draft" class="tc">
-    <div class="section">
-      <div class="slabel">draft</div>
-      <div id="transferWindowNotice"></div>
-      <div id="draftTop"></div>
-      <div class="filter-bar" id="draftFilterBar" style="margin-top:14px">
-        <button class="fbtn active" onclick="filterDraft('all',this)">all</button>
-        <button class="fbtn" onclick="filterDraft('attacker',this)">attackers</button>
-        <button class="fbtn" onclick="filterDraft('midfielder',this)">midfielders</button>
-        <button class="fbtn" onclick="filterDraft('defender',this)">defenders</button>
-        <button class="fbtn" onclick="filterDraft('goalie',this)">goalies</button>
-      </div>
-      <div id="draftGrid" class="pgrid"></div>
     </div>
   </div>
 
@@ -238,6 +241,9 @@ button:disabled{opacity:.35;pointer-events:none}
 
   <div id="tab-standings" class="tc">
     <div class="section">
+      <div class="slabel">the tournament</div>
+      <div id="tournamentPanel"></div>
+      <div class="divider"></div>
       <div class="slabel">league table</div>
       <div id="standingsTable"></div>
       <div class="divider"></div>
@@ -266,13 +272,7 @@ button:disabled{opacity:.35;pointer-events:none}
       <div class="slabel">league settings</div>
       <div class="card">
         <div class="erow"><div class="elabel">league name</div><input type="text" id="leagueNameInput"></div>
-        <div class="erow"><div class="elabel">season name</div><input type="text" id="seasonNameInput" placeholder="season 1: the narrowing"></div>
-        <div class="erow"><div class="elabel">transfer window</div>
-          <div style="display:flex;align-items:center;gap:10px">
-            <span id="windowStatus" style="font-size:11px"></span>
-            <button id="windowToggleBtn" onclick="toggleTransferWindow()" style="padding:5px 14px;font-size:10px"></button>
-          </div>
-        </div>
+        <div class="erow"><div class="elabel">season name</div><input type="text" id="seasonNameInput" placeholder="season 1: the long night"></div>
         <div class="brow">
           <button class="primary" onclick="saveSettings()">save settings</button>
           <button class="danger" onclick="resetLeague()">reset league</button>
@@ -292,34 +292,37 @@ button:disabled{opacity:.35;pointer-events:none}
         <button class="primary" onclick="savePlayers()">save all players</button>
       </div>
       <div class="divider"></div>
+      <div class="slabel">the tournament</div>
+      <div class="card"><div id="tournamentOwner"></div></div>
+      <div class="divider"></div>
       <div class="slabel">special events</div>
       <div class="card">
         <div id="eventStatus" style="margin-bottom:12px"></div>
         <div id="eventPicker" style="display:flex;flex-direction:column;gap:8px">
           <div style="border:1px solid var(--border);padding:12px">
-            <div style="font-size:12px;font-weight:700;color:var(--danger);margin-bottom:4px">🔥 feast of the beast that has no name</div>
-            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">one-off match between all rival pairs. the losing team must choose a player to sacrifice — permanently deleted. that team recovers the player's transfer value. sacrifice choice goes to the losing team, not the owner.</div>
+            <div style="font-size:12px;font-weight:700;color:var(--danger);margin-bottom:4px">🔥 the feast of the empty chair</div>
+            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">a place is laid at the table for a guest who has no name. the scheduled matches are played one per round; the losing team must choose a player to sacrifice — permanently removed from the squad. the choice goes to the losing team, not the owner. cannot be held mid-tournament.</div>
             <button class="danger" onclick="startEvent('feast')">start feast</button>
           </div>
           <div style="border:1px solid var(--border);padding:12px">
-            <div style="font-size:12px;font-weight:700;color:var(--danger);margin-bottom:4px">🩸 blood sport day</div>
-            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">wins scored during this event count as triple points. past results are unaffected. the league page runs red.</div>
-            <button class="danger" onclick="startEvent('bloodsport')">start blood sport</button>
+            <div style="font-size:12px;font-weight:700;color:var(--danger);margin-bottom:4px">🩸 the wild hunt</div>
+            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">the hunt rides out under the longest moon. wins scored during this event count as triple points. past results are unaffected. the league page runs red.</div>
+            <button class="danger" onclick="startEvent('bloodsport')">begin the wild hunt</button>
           </div>
           <div style="border:1px solid var(--border);padding:12px">
-            <div style="font-size:12px;font-weight:700;color:#cc88ff;margin-bottom:4px">🌀 the narrowing</div>
-            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">for this round only, every player's stats are halved. the weakest teams suddenly become viable. nobody can explain it. the schedule continues as normal.</div>
-            <button class="danger" onclick="startEvent('narrowing')">begin the narrowing</button>
+            <div style="font-size:12px;font-weight:700;color:#cc88ff;margin-bottom:4px">🌀 the shortest day</div>
+            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">for this round only, every player's stats are halved. the light is gone by mid-afternoon and the weakest nations suddenly become viable. nobody can explain it. the schedule continues as normal.</div>
+            <button class="danger" onclick="startEvent('narrowing')">begin the shortest day</button>
           </div>
           <div style="border:1px solid var(--border);padding:12px">
-            <div style="font-size:12px;font-weight:700;color:#ffcc44;margin-bottom:4px">👁 the inversion</div>
-            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">for one round, attackers play as defenders and defenders play as attackers. goalies are unaffected. midfielders are briefly confused but adapt. lasts one simulated round then ends automatically.</div>
-            <button class="danger" onclick="startEvent('inversion')">begin the inversion</button>
+            <div style="font-size:12px;font-weight:700;color:#ffcc44;margin-bottom:4px">👁 the turning</div>
+            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">for one round, attackers play as defenders and defenders play as attackers. goalies are unaffected. midfielders are briefly confused but adapt. the year turns over once, then ends automatically.</div>
+            <button class="danger" onclick="startEvent('inversion')">begin the turning</button>
           </div>
           <div style="border:1px solid var(--border);padding:12px">
-            <div style="font-size:12px;font-weight:700;color:#44ffdd;margin-bottom:4px">⚡ the reckoning</div>
-            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">all teams play every other team this round, regardless of the schedule. the standings are reshuffled. does not affect the regular schedule going forward.</div>
-            <button class="danger" onclick="startEvent('reckoning')">begin the reckoning</button>
+            <div style="font-size:12px;font-weight:700;color:#44ffdd;margin-bottom:4px">⚡ the gathering</div>
+            <div style="font-size:11px;color:var(--fg2);margin-bottom:8px;line-height:1.6">every nation sits down at one long table and every old grudge is settled in a single night: all teams play every other team this round, regardless of the schedule. does not affect the regular schedule going forward. cannot be held mid-tournament.</div>
+            <button class="danger" onclick="startEvent('reckoning')">begin the gathering</button>
           </div>
         </div>
         <div class="brow" style="margin-top:14px">
@@ -334,17 +337,18 @@ button:disabled{opacity:.35;pointer-events:none}
 
 <script>
 const STORAGE_KEY = 'unworldcup_v1';
-const COLORS = ['#ff4444','#ff6a00','#ffcc44','#c8ff44','#44ff88','#44ffdd','#44ccff','#4488ff','#8844ff','#cc44ff','#ff44cc','#ffffff','#aaaaaa','#555555','#ff9999','#99ffcc','#99ddff'];
-const EMOJIS = ['🦊','🐺','🦁','🐯','🐻','🦝','🐗','🦌','🐢','🦅','🦉','🦇','🐙','🦑','🦈','🐊','🦎','👾','🌵','🌚','👻','🔮'];
-const ROSTER_SLOTS = {attacker:2, midfielder:2, defender:2, goalie:1};
+const COLORS = ['#ff4444','#ff6a00','#ffcc44','#c8ff44','#44ff88','#44ffdd','#44ccff','#4488ff','#8844ff','#cc44ff','#ff44cc','#ffffff','#aaaaaa','#555555','#ff9999','#99ffcc','#99ddff','#c0392b','#1e8449','#d4af37','#c0c8d8','#a8d8ea','#6b1f2a','#0f3d2e'];
+const EMOJIS = ['🦊','🐺','🦁','🐯','🐻','🦝','🐗','🦌','🐢','🦅','🦉','🦇','🐙','🦑','🦈','🐊','🦎','👾','🌵','🌚','👻','🔮','🎄','🕯️','🔔','🎁','❄️','⛄','🌟','🧦','🪵'];
+const BASE_SQUAD_SIZE = 14;
+const POSITION_RATIO = {attacker:2, midfielder:2, defender:2, goalie:1};
 
 const WASTELAND = ["April is the cruellest month, breeding lilacs out of the dead land.","I will show you fear in a handful of dust.","The river's tent is broken; the last fingers of leaf clutch and sink into the wet bank.","How do you like your blue eyes boy mister death?","All is this wrong key, the lark sings","","What are the roots that clutch, what branches grow out of this stony rubbish?","Here is no water but only rock, rock and no water and the sandy road.","I think we are in rats' alley where the dead men lost their bones.","The awful daring of a moment's surrender.","These fragments I have shored against my ruins.","Who is the third who walks always beside you?","Unreal city, under the brown fog of a winter dawn.","The wind crosses the brown land, unheard.","At the violet hour, when the eyes and back turn upward from the desk.","The nymphs are departed.","Son of man, you cannot say, or guess, for you know only a heap of broken images.","I had not thought death had undone so many.","There I saw one I knew, and stopped him, crying: you who were with me in the ships at Mylae.","What have we given? My friend, blood shaking my heart.","Sweet Thames, run softly, till I end my song.","By the waters of Leman I sat down and wept.","O the moon shone bright on Mrs. Porter and on her daughter."];
 
-const OMINOUS = ["A gaze blank and pitiless as the sun Lay vanquisht, rowling in the fiery Gulfe","One next himself in power, and next in crime,","There do the hideous Harpies make their nests,","The day is not risen for the sun shall not rise","the sun will be darkened at its rising and the moon will not rise at its light","depart from me","you shall seek death but ye shall not find it","The scoreboard does not lie, though the scoreboard itself has lied before.","Witnesses report the grass did not grow back for three days.","Officials declined to comment on what the linesperson saw.","The stadium clocks ran backwards for approximately eleven minutes.","All post-match interviews were conducted in a room that had no door.","The referee has not been seen since.","The ball, when recovered, was warm.","Meteorologists are not returning calls.","Something was decided here today. What, exactly, remains contested.","Players from both sides later agreed: the shadows had been wrong.","Three spectators in row G reported briefly forgetting their own names. Proably for the best","The away team bus arrived. The away team was not on it.","One corner flag remained upright. No one touched it.","The goal was given. The goal was also not given. Both are true.","The monster that ate several players was adjucited to have not impacted the final result by a team of experts","Investigators later confirmed the pitch was exactly one metre longer than it had been before kickoff."];
-const VERBS_ATK = ['struck','chucked it in','dispatched','detonated','manifested','willed into existence','deposited','conjured','hit cleanly','forced through the membrane of possibility','launched into the void','inscribed upon the net','Scithed into the top corner','Teleported','Lifted with pace and power','Absolutely twatted in'];
-const VERBS_GK  = ['refused entry to','dissolved','returned to the nothing from which it came','unmade','held at the threshold','consumed','quietly reclassified as not having occurred','removed the potential of','denied passage to','pushed past the far post into the gaping maw of the awaiting beast','held strong at the post','ate'];
-const verbs_Def = ['fucking nutted','tackled','beat for pace','deleted from the world','blocked','refused to block','defended','stopped','angered','whoopsie dasied','opposed','secured','capsized','performed acts that shall not be recorded here', 'bled out'];
-const VERBS_MID = ['controlled the space around','imposed order upon','redistributed the chaos near','threaded through','quietly dominated','refused to yield ground to','made themselves very large near','narrated proceedings from the centre against','bested','betrayed a certain animalistic fury'];
+const OMINOUS = ["A gaze blank and pitiless as the sun Lay vanquisht, rowling in the fiery Gulfe","One next himself in power, and next in crime,","There do the hideous Harpies make their nests,","The day is not risen for the sun shall not rise","the sun will be darkened at its rising and the moon will not rise at its light","depart from me","you shall seek death but ye shall not find it","The scoreboard does not lie, though the scoreboard itself has lied before.","Witnesses report the grass did not grow back for three days.","Officials declined to comment on what the linesperson saw.","The stadium clocks ran backwards for approximately eleven minutes.","All post-match interviews were conducted in a room that had no door.","The referee has not been seen since.","The ball, when recovered, was warm.","Meteorologists are not returning calls.","Something was decided here today. What, exactly, remains contested.","Players from both sides later agreed: the shadows had been wrong.","Three spectators in row G reported briefly forgetting their own names. Proably for the best","The away team bus arrived. The away team was not on it.","One corner flag remained upright. No one touched it.","The goal was given. The goal was also not given. Both are true.","The monster that ate several players was adjucited to have not impacted the final result by a team of experts","Investigators later confirmed the pitch was exactly one metre longer than it had been before kickoff.","The lights on the stadium wreath were counted before and after the match. There were more.","Someone is still ringing the bell. The bell was removed in March.","The snow on the pitch carries one set of footprints. They lead in. They do not lead out.","Every gift left at the touchline was addressed to the referee. The referee was not at the match.","The longest night is not over. It has simply been postponed by those who live here.","No one has claimed the extra seat at the officials' table. It has been set every night this season."];
+const VERBS_ATK = ['struck','chucked it in','dispatched','detonated','manifested','willed into existence','deposited','conjured','hit cleanly','forced through the membrane of possibility','launched into the void','inscribed upon the net','Scithed into the top corner','Teleported','Lifted with pace and power','Absolutely twatted in','hung in the top corner like an ornament','delivered, gift-wrapped, to','slid beneath the net like a letter under a door','lit the net with'];
+const VERBS_GK  = ['refused entry to','dissolved','returned to the nothing from which it came','unmade','held at the threshold','consumed','quietly reclassified as not having occurred','removed the potential of','denied passage to','pushed past the far post into the gaping maw of the awaiting beast','held strong at the post','ate','returned to sender','left unopened','sent back up the chimney','wrapped in the dark and set aside'];
+const verbs_Def = ['fucking nutted','tackled','beat for pace','deleted from the world','blocked','refused to block','defended','stopped','angered','whoopsie dasied','opposed','secured','capsized','performed acts that shall not be recorded here', 'bled out','left out in the cold','shovelled aside','iced'];
+const VERBS_MID = ['controlled the space around','imposed order upon','redistributed the chaos near','threaded through','quietly dominated','refused to yield ground to','made themselves very large near','narrated proceedings from the centre against','bested','betrayed a certain animalistic fury','carolled around','strung lights between the lines of','hung garlands of space around'];
   
 function rnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function roll(p){ return Math.random() < p; }
@@ -469,6 +473,19 @@ function generateReport(game) {
     `Celeberities attending the match include, Lillith Queen of the Dammed, Joan of Arc, and Pippin the Unworthy.`,
     `${ground} was in a rare voice tonight. With somatic chanting drowning out the away fans`,
     `Celebrities attending the match include Anne Hathaway, Tom Hiddleston, and Genghis Khan.`,
+    `The match ball was found wrapped before kickoff. No one will say who wrapped it, and no one has opened it.`,
+    `Tinsel was recovered from the net at full time. It had not been there at kickoff, and it was warm.`,
+    `${ground} was strung with coloured lights. One bulb in every seven was found to be looking at the pitch.`,
+    `A choir sang through the second half from somewhere beneath the east stand. The ground has no east stand.`,
+    `The away supporters passed round a steaming cup. Those who drank it recalled the second half in unusual and identical detail.`,
+    `Snow settled on the centre circle in the 40th minute and was still there, in the shape of a hand, at full time.`,
+    `${hManager} was presented with a gift-wrapped box before kickoff. It was not opened. It was, however, breathing slowly.`,
+    `${aManager} wore a paper crown for the entire match and removed it only to speak to someone who was not there.`,
+    `The decorations were taken down at half time and put back up, in a slightly different arrangement, by the restart.`,
+    `A star was fixed to the highest floodlight before the match. By the final whistle it had turned to face the pitch.`,
+    `The supporters' mulled drink was described as excellent, and also as containing something that nodded.`,
+    `The second half was announced by a single bell. There is no bell at ${ground}.`,
+    `A card was found on the bench after the match, signed by everyone present, addressed to no one.`,
   ];
 
   const potmIntros = ['Player of the match, by general and uncomfortable consensus, was','Officials later designated the standout performance as belonging to','Those keeping records noted one name above all others:','Whatever happened here, it happened most noticeably around','If one player was to be held responsible for the shape of this result, sources suggest it was'];
@@ -600,20 +617,195 @@ function _defaultStats() {
 }
 window._defaultStats = _defaultStats;
 
+// ── RACES ────────────────────────────────────────────────────────────────
+// A race is stats + up to 2 traits chosen once per nation. Squads are then
+// procedurally generated from that template rather than drafted.
+const STAT_POOL_TOTAL = 250; // 5 stats averaging 50 each
+const STAT_MIN = 10, STAT_MAX = 90; // per-stat allocation bounds during creation
+
+const TRAITS = [
+  { id:'nomadic_host', name:'Wandering Wassailers', category:'trait',
+    flavor:'They arrive at every door singing, and are never from the house they stand before.',
+    mech:'+spd, −stm at generation. Home-ground advantage is nullified; away performances get a boost instead.',
+    statMod:{spd:10, stm:-10}, homeless:true },
+  { id:'sunken_court', name:'Frozen Court', category:'trait',
+    flavor:'A people who keep court beneath the ice and have not been seen to blink.',
+    mech:'+vis, −str at generation. Stats surge further in blizzards.',
+    statMod:{vis:10, str:-10}, weatherSynergy:'storm' },
+  { id:'golem_forged', name:'Snow-Wrought', category:'trait',
+    flavor:'Bodies packed from snow and animated by something that was only ever meant to be a joke.',
+    mech:'Heavy +def, heavy −spd at generation. Cannot be marked injured.',
+    statMod:{def:14, spd:-14}, injuryImmune:true },
+  { id:'feral_wilds', name:'Wild Hunt Kin', category:'trait',
+    flavor:'They ride out on the longest nights and were never taught to stop.',
+    mech:'+stm, −vis at generation. Much wider stat variance — boom-or-bust players.',
+    statMod:{stm:10, vis:-10}, varianceMod:12 },
+  { id:'twin_souled', name:'Twin-Wicked', category:'trait',
+    flavor:'Two flames share every wick, and neither will say which is the guest.',
+    mech:'Small overall point penalty at generation. Some players are born with a second position.',
+    poolMod:-10, twinPosition:true },
+  { id:'blood_pact', name:'Bargain-Bound', category:'trait',
+    flavor:'Strength granted by winter in exchange for a thing not named at the time.',
+    mech:'+str, −stm at generation. The first time a player is injured, the bargain comes due and permanently scars one of their stats.',
+    statMod:{str:12, stm:-8}, permanentScar:true },
+  { id:'ancestral_council', name:'Hearth Council', category:'societal',
+    flavor:'Every matter is decided around one fire, and once the fire is out the decision is not revisited.',
+    mech:'+def, −spd at generation. Tactics lock for the rest of the round once set, but grant a small defensive discipline bonus.',
+    statMod:{def:6, spd:-6}, tacticLock:true, disciplineBonus:6 },
+  { id:'mercantile_republic', name:'Gift-Market Republic', category:'societal',
+    flavor:'A culture built on ledgers, favours, and the careful repayment of every present ever given.',
+    mech:'+stm, −str at generation. Holiness is hard-capped — a people who price every gift leave little room for wonder.',
+    statMod:{stm:8, str:-8}, statCap:{str:60} },
+  { id:'warrior_caste', name:'Torchbearer Caste', category:'societal',
+    flavor:'Rank is earned by carrying the light furthest into the dark, and is counted at every match.',
+    mech:'+str, −def at generation. Player of the Match performances count double toward flame boosts.',
+    statMod:{str:10, def:-10}, potmDouble:true },
+  { id:'oracle_led', name:'Star-Reader Conclave', category:'societal',
+    flavor:'A people governed by readings of the highest star, none of which they fully understand.',
+    mech:'+vis, −spd at generation. Holiness has a mandatory floor — devotion to the star cannot be dumped for other gains.',
+    statMod:{vis:10, spd:-10}, statFloor:{str:40} },
+  { id:'scavenger_clans', name:'Gleaner Clans', category:'societal',
+    flavor:'Fewer in number, each of them raised on what the feast left behind.',
+    mech:'Smaller squad (−4 players), but every player generated is stronger across the board.',
+    squadSizeMod:-4, statMod:{spd:6, str:6, def:6, vis:6, stm:6} },
+];
+
+function teamHasTrait(teamId, traitId) {
+  const race = state.races && state.races[teamId];
+  return !!(race && race.traits && race.traits.includes(traitId));
+}
+function teamTraitDefs(teamId) {
+  const race = state.races && state.races[teamId];
+  if (!race) return [];
+  return (race.traits||[]).map(id=>TRAITS.find(t=>t.id===id)).filter(Boolean);
+}
+
+// Computes racial adjustments to a single match's power scores:
+// - Nomadic Host: no home-ground advantage, but gets a boost playing away
+// - Ancestral Council: locked-in tactics grant a small defensive discipline bonus
+function racialMatchAdjust(hId, aId) {
+  let homeBoost = Math.floor(Math.random()*10) + 3;
+  let awayBoost = 0;
+  if (teamHasTrait(hId,'nomadic_host')) homeBoost = 0;
+  if (teamHasTrait(aId,'nomadic_host')) awayBoost += Math.floor(Math.random()*6) + 2;
+  const hCouncil = teamHasTrait(hId,'ancestral_council') ? (TRAITS.find(t=>t.id==='ancestral_council').disciplineBonus||0) : 0;
+  const aCouncil = teamHasTrait(aId,'ancestral_council') ? (TRAITS.find(t=>t.id==='ancestral_council').disciplineBonus||0) : 0;
+  return { homeBoost, awayBoost, hCouncil, aCouncil };
+}
+
+const NAME_PREFIXES = ['Holl','Ivy','Rime','Sleet','Ember','Pine','Frost','Hearth','Mist','Wick','Bell','Cinder','Glim','Tarn','Wren','Norr','Dusk','Hoar','Sol','Nyx','Thorn','Sable'];
+const NAME_SUFFIXES = ['wick','ric','wyn','dor','eth','mere','holt','vane','thane','ryn','gale','moor','fen','wyth','rane','frost','bell','ember','tide','glow'];
+const SURNAME_WORDS = ['Candlewick','Hollowbough','Frostwake','Tinselgrave','Wassailwood','Mistlethorne','Sleetmarch','Hearthless','Evergreene','Snowfall','Bellringer','Ashenhearth','Cinderlamp','Gildmere','Whitebough','Lanternfell','Ashfall','Duskrun','Blackreed','Thistlewood','Rookswood','Farrow'];
+
+function generateFantasyName(seedWords) {
+  const seeds = (seedWords||[]).map(s=>String(s||'').trim()).filter(Boolean);
+  const cap = s => s ? s[0].toUpperCase()+s.slice(1).toLowerCase() : s;
+  let first;
+  if (seeds.length && roll(0.5)) {
+    const w = rnd(seeds);
+    const frag = w.slice(0, Math.max(2, Math.ceil(w.length/2)));
+    first = cap(frag) + rnd(NAME_SUFFIXES);
+  } else {
+    first = rnd(NAME_PREFIXES) + rnd(NAME_SUFFIXES);
+  }
+  let last;
+  if (seeds.length && roll(0.5)) {
+    last = cap(rnd(seeds)) + (roll(0.4) ? rnd(NAME_SUFFIXES) : '');
+  } else {
+    last = rnd(SURNAME_WORDS);
+  }
+  return `${first} ${last}`;
+}
+
+// Distributes a squad size across attacker/midfielder/defender/goalie using
+// the classic 2:2:2:1 ratio, always guaranteeing at least one goalie.
+function positionCounts(total) {
+  const ratio = POSITION_RATIO, parts = 7;
+  const out = {};
+  let assigned = 0;
+  Object.keys(ratio).forEach(k => { out[k] = Math.floor(total * ratio[k] / parts); assigned += out[k]; });
+  let remainder = total - assigned;
+  const order = ['attacker','midfielder','defender','goalie'];
+  let i = 0;
+  while (remainder > 0) { out[order[i % order.length]]++; remainder--; i++; }
+  if (out.goalie < 1) { out.goalie = 1; }
+  return out;
+}
+
+function statsForNewPlayer(race, traitDefs) {
+  const base = race.statPoints || { spd:50, str:50, def:50, vis:50, stm:50 };
+  const variance = 16 + traitDefs.reduce((s,t)=>s+(t.varianceMod||0), 0);
+  const out = {};
+  ['spd','str','def','vis','stm'].forEach(stat => {
+    let v = base[stat] || 50;
+    traitDefs.forEach(t => { if (t.statMod && t.statMod[stat]) v += t.statMod[stat]; });
+    traitDefs.forEach(t => { if (t.poolMod) v += t.poolMod / 5; });
+    const noise = (Math.random() - Math.random()) * variance;
+    v = Math.round(v + noise);
+    traitDefs.forEach(t => {
+      if (t.statCap && t.statCap[stat] !== undefined) v = Math.min(v, t.statCap[stat]);
+      if (t.statFloor && t.statFloor[stat] !== undefined) v = Math.max(v, t.statFloor[stat]);
+    });
+    out[stat] = Math.max(1, Math.min(100, v));
+  });
+  return out;
+}
+
+// Generates (or regenerates) a full squad for a nation from its race template.
+function generateSquadForTeam(teamId, isRegenerate) {
+  const race = state.races && state.races[teamId];
+  if (!race) return;
+  const traitDefs = teamTraitDefs(teamId);
+  let squadSize = BASE_SQUAD_SIZE + traitDefs.reduce((s,t)=>s+(t.squadSizeMod||0), 0);
+  squadSize = Math.max(8, squadSize);
+  const counts = positionCounts(squadSize);
+  const posList = shuffle([
+    ...Array(counts.attacker).fill('attacker'),
+    ...Array(counts.midfielder).fill('midfielder'),
+    ...Array(counts.defender).fill('defender'),
+    ...Array(counts.goalie).fill('goalie'),
+  ]);
+
+  if (isRegenerate) {
+    Object.keys(state.draftedBy).forEach(pid => {
+      if (state.draftedBy[pid] === teamId) {
+        delete state.draftedBy[pid];
+        state.players = state.players.filter(p => p.id !== pid);
+      }
+    });
+    if (state.injuries) Object.keys(state.injuries).forEach(pid => {
+      if (!state.players.find(p=>p.id===pid)) delete state.injuries[pid];
+    });
+  }
+
+  const twinSouled = traitDefs.some(t => t.twinPosition);
+  posList.forEach(pos => {
+    const id = 'p_' + teamId + '_' + Date.now() + '_' + Math.floor(Math.random()*1e6);
+    const stats = statsForNewPlayer(race, traitDefs);
+    const player = { id, name: generateFantasyName(race.seedWords), pos, ...stats };
+    if (twinSouled && roll(0.3)) {
+      const others = ['attacker','midfielder','defender','goalie'].filter(p2 => p2 !== pos);
+      player.secondaryPos = rnd(others);
+    }
+    state.players.push(player);
+    state.draftedBy[id] = teamId;
+  });
+}
+
 const DEFAULT_STATE = {
   leagueName: 'the unworld cup',
   stats: _defaultStats(),
-  players: makePlayers(),
+  players: [],
   teams: [],
   games: [],
   draftedBy: {},
   tactics: {},
+  races: {},
   roundNum: 0,
 };
 
 let state = {};
 let playerFilter = 'all';
-let draftFilter = 'all';
 
 function loadState() {
   // Try localStorage first (fallback / offline)
@@ -621,14 +813,15 @@ function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       state = JSON.parse(raw);
-      // Only seed players if there are genuinely none saved — never overwrite custom edits
-      if (!state.players || state.players.length === 0) state.players = makePlayers();
+      // Nations generate their own squads now — never fall back to the old static pool
+      if (!state.players) state.players = [];
       if (!state.draftedBy) state.draftedBy = {};
       if (!state.games) state.games = [];
       if (!state.teams) state.teams = [];
       if (!state.stats) state.stats = _defaultStats();
       if (!state.roundNum) state.roundNum = 0;
       if (!state.tactics) state.tactics = {};
+      if (!state.races) state.races = {};
     } else {
       state = JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
@@ -667,14 +860,18 @@ function calcScore(p) {
 
 // POTM boost: 5+ awards = 1 flame + 1 stat doubled, 10+ = 2 flames + 2 stats doubled
 function potmFlames(pid) {
-  const n = (state.potmCounts||{})[pid] || 0;
+  const tid = state.draftedBy ? state.draftedBy[pid] : null;
+  let n = (state.potmCounts||{})[pid] || 0;
+  if (tid && teamHasTrait(tid,'warrior_caste')) n *= 2;
   if (n >= 10) return '🔥🔥';
   if (n >= 5)  return '🔥';
   return '';
 }
 
 function calcScoreWithPotm(p) {
-  const n = (state.potmCounts||{})[p.id] || 0;
+  const tid = state.draftedBy ? state.draftedBy[p.id] : null;
+  let n = (state.potmCounts||{})[p.id] || 0;
+  if (tid && teamHasTrait(tid,'warrior_caste')) n *= 2;
   if (n < 5) return calcScore(p);
   // Find which stat is highest and double it for scoring purposes
   const fields = ['spd','str','def','vis','stm'];
@@ -708,12 +905,6 @@ function rosterCountsFor(teamId) {
   });
   return c;
 }
-function canDraft(teamId, pos) {
-  return rosterCountsFor(teamId)[pos] < (ROSTER_SLOTS[pos]||0);
-}
-
-const BUDGET = 100;
-
 function _pidHash(pid) {
   let h = 0;
   for (let i = 0; i < pid.length; i++) h = (h * 31 + pid.charCodeAt(i)) & 0xffffffff;
@@ -736,18 +927,11 @@ function playerValue(p) {
   return Math.round(Math.min(20, Math.max(5, base + variance)) * 10) / 10;
 }
 
-function teamSpent(teamId) {
-  return Object.entries(state.draftedBy)
-    .filter(([pid, tid]) => tid === teamId)
-    .reduce((sum, [pid]) => { const p = state.players.find(pl => pl.id === pid); return sum + (p ? playerValue(p) : 0); }, 0);
-}
-
 function fmtVal(v) { return `$${(+v).toFixed(1)}M`; }
 
 function render() {
   updateTicker();
   renderPlayers();
-  renderDraft();
   renderTeams();
   renderLeague();
   renderStandings();
@@ -758,7 +942,7 @@ function render() {
     t.innerHTML = p[0] + ' <span>' + p.slice(1).join(' ') + '</span>';
   }
   const sub = document.getElementById('seasonSubtitle');
-  if (sub) sub.textContent = state.seasonName || 'fantasy football league // season 1';
+  if (sub) sub.textContent = state.seasonName || 'midwinter tournament // the long night';
 }
 
 function updateTicker() {
@@ -767,17 +951,20 @@ function updateTicker() {
 
   const doomPhrases = [
     "// EX DURIS GLORIA //",
-    "// THAT IS NOT DEAD WHICH CAN ETERNAL LIE //",
+    "// THE CANDLES BURN LOWER EVERY NIGHT AND NO ONE HAS REPLACED THEM //",
     "// كأس العالم للأمم المتحدة يتطلب نوعاً مختلفاً من التضحية//",
     "// ここには神はいない、いるのはバラーだけだ//",
-    "// THE SKY BLEEDS A COLOR OUT OF SPACE //",
-    "// ते सूर्यहीनस्य अगाधात् जागरिताः भवन्ति //",
-    "// THE REEFS OF THE DEEP ARE SILENT NO LONGER //",
-    "// THE ONE WHO WEARS PALLID MASK WATCHES THE PITCH //",
-    "// THE GROUND THUMPS WITH THE HEARTBEAT OF YOG-SOTHOTH //",
-    "// MADNESS IS THE ONLY SANITY LEFT TO THE SPECTATORS //",
+    "// A GIFT HAS BEEN LEFT FOR YOU. DO NOT OPEN IT BEFORE THE FINAL WHISTLE //",
+    "// SOMEONE IS STILL SINGING IN THE EMPTY STADIUM //",
+    "// THE LONGEST NIGHT HAS NOT YET ENDED //",
+    "// EVERY WINDOW IN THE STADIUM IS LIT. NO ONE LIVES THERE //",
+    "// THE STAR ON THE HIGHEST BOUGH IS WATCHING THE PITCH //",
+    "// HAPPY MIDWINTER. YOU WERE NOT ON THE LIST //",
+    "// THE SNOW DOES NOT MELT ON THE CENTRE CIRCLE //",
+    "// A PLACE HAS BEEN LAID FOR THE GUEST. THE GUEST HAS CHOSEN //",
+    "// THE BELLS RING OF THEIR OWN ACCORD. THEY ARE NOT ASKING FOR YOU //",
+    "// THE WREATHS WERE GREEN THIS MORNING //",
     "// THE FOOLS BELIEVE IT IS ONLY A GAME //",
-    "// CHANTING IN THE DARKNESS // THE BLACK GOAT WITH A THOUSAND YOUNG //",
     "//VIRI PIUM SACRIFICAT//"
   ];
 
@@ -796,13 +983,6 @@ function filterPlayers(f, btn) {
   renderPlayers();
 }
 
-function filterDraft(f, btn) {
-  draftFilter = f;
-  document.querySelectorAll('#draftFilterBar .fbtn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  renderDraft();
-}
-
 function renderPlayers() {
   const g = document.getElementById('playerGrid'); if (!g) return;
   g.innerHTML = '';
@@ -815,122 +995,17 @@ function renderPlayers() {
     const el = document.createElement('div');
     el.className = 'pc';
     const injured = (state.injuries||{})[p.id];
-    el.innerHTML = `<div class="psc">${sc}</div><div class="pn">${p.name}${flames ? ' <span style="color:var(--danger)">${flames}</span>' : ''}${injured?' <span style="color:var(--danger);font-size:9px">🤕</span>':''}</div><div class="pp"><span class="${posClass(p.pos)}">${p.pos}</span>${tm ? ' // <span style="color:var(--fg3)">'+tm.name+'</span>' : ''}</div><div class="pst">${stars(sc)}</div><div style="font-size:11px;color:var(--warn);margin-bottom:4px">${fmtVal(playerValue(p))}</div>${state.stats.map(s=>`<div class="sr"><span>${s.name}</span><span class="sv">${p[s.id]||0}</span></div>`).join('')}`;
+    const secondary = p.secondaryPos ? `<div style="font-size:9px;color:var(--fg3);letter-spacing:.05em;margin-bottom:4px">// also: ${p.secondaryPos}</div>` : '';
+    el.innerHTML = `<div class="psc">${sc}</div><div class="pn">${p.name}${flames ? ' <span style="color:var(--danger)">${flames}</span>' : ''}${injured?' <span style="color:var(--danger);font-size:9px">🤕</span>':''}</div><div class="pp"><span class="${posClass(p.pos)}">${p.pos}</span>${tm ? ' // <span style="color:var(--fg3)">'+tm.name+'</span>' : ''}</div><div class="pst">${stars(sc)}</div>${secondary}${state.stats.map(s=>`<div class="sr"><span>${s.name}</span><span class="sv">${p[s.id]||0}</span></div>`).join('')}`;
     g.appendChild(el);
   });
+  if (!list.length) g.innerHTML = '<div class="notice" style="grid-column:1/-1">no nations have generated squads yet — head to the teams tab</div>';
 }
 
-function renderDraft() {
-  const top = document.getElementById('draftTop');
-  const g = document.getElementById('draftGrid');
-  const notice = document.getElementById('transferWindowNotice');
-  if (!top || !g) return;
-
-  // Transfer window check
-  const windowOpen = state.transferWindowOpen !== false; // default open
-  if (notice) {
-    if (!windowOpen) {
-      notice.innerHTML = `<div class="notice" style="border-color:var(--danger);color:var(--danger);margin-bottom:14px">⛔ transfer window is closed — drafting is disabled</div>`;
-      top.innerHTML = '';
-      g.innerHTML = '';
-      return;
-    } else {
-      notice.innerHTML = '';
-    }
-  }
-
-  const myTeamId = sessionStorage.getItem('uwc_myteam');
-  const myTeam = myTeamId ? state.teams.find(t=>t.id===myTeamId) : null;
-
-  if (!myTeam) {
-    top.innerHTML = `<div class="notice" style="margin-bottom:12px">select your team to draft players</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin-bottom:14px">
-        ${state.teams.length ? state.teams.map(t=>{
-          const counts = rosterCountsFor(t.id);
-          const total = Object.values(counts).reduce((a,b)=>a+b,0);
-          const rem = Math.max(0, BUDGET - teamSpent(t.id));
-          return `<div class="team-list-card" style="cursor:pointer;flex-direction:column;align-items:flex-start" onclick="claimTeam('${t.id}')">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-              <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${t.color||t.colors?.[0]||'#888'}"></span>
-              ${t.emoji?`<span style="font-size:13px">${t.emoji}</span>`:''}
-              <span style="font-weight:700">${t.name}</span>
-            </div>
-            <div style="font-size:10px;color:var(--fg3)">${total}/7 players &nbsp;|&nbsp; $${rem.toFixed(1)}M left</div>
-          </div>`;
-        }).join('') : '<div class="notice" style="grid-column:1/-1">no teams yet — create one in the teams tab</div>'}
-      </div>`;
-    g.innerHTML = '';
-    return;
-  }
-
-  const counts = rosterCountsFor(myTeam.id);
-  const rosterTotal = Object.values(counts).reduce((a,b)=>a+b,0);
-  const spent = teamSpent(myTeam.id);
-  const remaining = Math.max(0, BUDGET - spent);
-  const pct = Math.min(100, (spent / BUDGET) * 100);
-  const budgetColor = remaining < 10 ? 'var(--danger)' : remaining < 25 ? 'var(--warn)' : 'var(--good)';
-
-  top.innerHTML = `<div style="margin-bottom:10px">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-      <span class="pill live">managing: ${myTeam.name}</span>
-      <span style="color:var(--fg2);font-size:11px">roster: ${rosterTotal}/7 &nbsp;|&nbsp; <span class="pos-atk">atk ${counts.attacker}/2</span> &nbsp;<span class="pos-mid">mid ${counts.midfielder}/2</span> &nbsp;<span class="pos-def">def ${counts.defender}/2</span> &nbsp;<span class="pos-gk">gk ${counts.goalie}/1</span></span>
-      <button style="margin-left:auto;padding:4px 10px;font-size:10px" onclick="sessionStorage.removeItem('uwc_myteam');renderDraft()">switch team</button>
-    </div>
-    <div style="display:flex;align-items:center;gap:12px">
-      <div style="flex:1;height:4px;background:var(--border);border-radius:2px;overflow:hidden">
-        <div style="height:100%;width:${pct}%;background:${budgetColor};transition:width .3s"></div>
-      </div>
-      <div style="font-size:12px;white-space:nowrap">
-        <span style="color:${budgetColor};font-weight:700">$${remaining.toFixed(1)}M</span>
-        <span style="color:var(--fg3)"> remaining of $${BUDGET}M</span>
-      </div>
-    </div>
-  </div>`;
-
-  g.innerHTML = '';
-  const drafted = new Set(Object.keys(state.draftedBy));
-  const list = draftFilter==='all' ? state.players : state.players.filter(p=>p.pos===draftFilter);
-
-  list.filter(p => !drafted.has(p.id) || state.draftedBy[p.id]===myTeam.id).forEach(p => {
-    const mine = state.draftedBy[p.id] === myTeam.id;
-    const sc = calcScore(p);
-    const val = playerValue(p);
-    const slotFull = !canDraft(myTeam.id, p.pos);
-    const tooExpensive = !mine && (remaining - val) < -0.05;
-    const el = document.createElement('div');
-    el.className = 'pc' + (mine ? ' sel' : '') + (tooExpensive ? ' drafted' : '');
-    let btn = '';
-    if (mine)              btn = `<button class="danger" style="margin-top:8px;width:100%" onclick="undraft('${p.id}')">release (+${fmtVal(val)})</button>`;
-    else if (tooExpensive) btn = `<div class="pill w" style="margin-top:8px">too expensive</div>`;
-    else if (slotFull)     btn = `<div class="pill w" style="margin-top:8px">${p.pos} full</div>`;
-    else                   btn = `<button class="good" style="margin-top:8px;width:100%" onclick="draft('${p.id}')">draft (${fmtVal(val)})</button>`;
-    el.innerHTML = `<div class="psc">${sc}</div><div class="pn">${p.name}</div><div class="pp"><span class="${posClass(p.pos)}">${p.pos}</span></div><div class="pst">${stars(sc)}</div><div style="font-size:12px;color:var(--warn);font-weight:700;margin-bottom:4px">${fmtVal(val)}</div>${state.stats.map(s=>`<div class="sr"><span>${s.name}</span><span class="sv">${p[s.id]||0}</span></div>`).join('')}${btn}`;
-    g.appendChild(el);
-  });
-  if (!g.children.length) g.innerHTML = '<div class="notice" style="grid-column:1/-1">all available players drafted</div>';
-}
-
-function claimTeam(id) {
+function claimNation(id) {
   sessionStorage.setItem('uwc_myteam', id);
-  renderDraft();
-}
-
-
-function draft(pid) {
-  const myTeamId = sessionStorage.getItem('uwc_myteam');
-  const myTeam = myTeamId ? state.teams.find(t=>t.id===myTeamId) : null;
-  if (!myTeam) return;
-  const p = state.players.find(pl=>pl.id===pid); if (!p) return;
-  if (!canDraft(myTeam.id, p.pos)) return;
-  const remaining = BUDGET - teamSpent(myTeam.id);
-  if (playerValue(p) > remaining + 0.05) return;
-  state.draftedBy[pid] = myTeam.id;
-  saveState(); renderDraft(); renderPlayers();
-}
-
-function undraft(pid) {
-  delete state.draftedBy[pid];
-  saveState(); renderDraft(); renderPlayers();
+  renderTeams();
+  flash('you now represent this nation — tactics are visible to you only');
 }
 
 function renderTeams() {
@@ -948,7 +1023,7 @@ function renderTeams() {
   let rivalryKey = null, rivalryMax = 1;
   Object.entries(pairCounts).forEach(([k,v]) => { if (v > rivalryMax) { rivalryMax = v; rivalryKey = k; } });
 
-  let html = `<button class="bigbtn" style="margin-bottom:16px" onclick="showCreateTeam()">+ create new team</button>`;
+  let html = `<button class="bigbtn" style="margin-bottom:16px" onclick="openRaceWizard()">+ found a new nation</button>`;
 
   if (!state.teams.length) {
     html += '<div class="notice">no teams yet — be the first</div>';
@@ -982,20 +1057,23 @@ function renderTeams() {
       }).join('');
       const historyHtml = teamGames.length ? `<div style="display:flex;gap:3px;margin-bottom:10px">${historyDots}</div>` : '';
 
-      function rosterSection(players, max, label, cls) {
-        let out = `<div style="margin-bottom:10px"><div class="slot-label ${cls}">${label} (${players.length}/${max})</div><div class="slot-grid${max===1?' one':''}">`;
-        for (let i=0;i<max;i++) {
-          const p = players[i];
-          const injured = p && (state.injuries||{})[p.id];
-          if (p) {
-            out += `<div class="slot-card"><div><div style="font-size:12px;font-weight:700">${p.name}${potmFlames(p.id)?' <span style="color:var(--danger)">'+potmFlames(p.id)+'</span>':''}${injured?` <span style="color:var(--danger);font-size:9px">🤕 injured</span>`:''}</div><div style="font-size:10px;color:var(--warn)">${stars(calcScoreWithPotm(p))}</div></div></div>`;
-          } else {
-            out += `<div class="slot-empty">empty</div>`;
-          }
-        }
+      function rosterSection(players, label, cls) {
+        if (!players.length) return `<div style="margin-bottom:10px"><div class="slot-label ${cls}">${label} (0)</div><div class="slot-empty">no squad generated yet</div></div>`;
+        let out = `<div style="margin-bottom:10px"><div class="slot-label ${cls}">${label} (${players.length})</div><div class="slot-grid">`;
+        players.forEach(p => {
+          const injured = (state.injuries||{})[p.id];
+          out += `<div class="slot-card"><div><div style="font-size:12px;font-weight:700">${p.name}${potmFlames(p.id)?' <span style="color:var(--danger)">'+potmFlames(p.id)+'</span>':''}${injured?` <span style="color:var(--danger);font-size:9px">🤕 injured</span>`:''}</div><div style="font-size:10px;color:var(--warn)">${stars(calcScoreWithPotm(p))}</div></div></div>`;
+        });
         out += '</div></div>';
         return out;
       }
+
+      const race = (state.races||{})[t.id];
+      const raceTraits = race ? (race.traits||[]).map(id=>TRAITS.find(tr=>tr.id===id)).filter(Boolean) : [];
+      const racePanel = race ? `<div style="margin-bottom:12px;padding:10px 12px;background:var(--bg3);border:1px solid var(--border)">
+        <div style="font-size:12px;font-weight:700;margin-bottom:2px">the ${race.raceName||'unnamed people'}</div>
+        <div style="font-size:9px;color:var(--fg3);letter-spacing:.1em;text-transform:uppercase">${raceTraits.map(tr=>tr.name).join(' // ')||'no traits chosen'}</div>
+      </div>` : '';
 
       // Tactics bar — only on your own team, hidden from others
       const tacticBar = isMine ? `<div style="margin-bottom:14px">
@@ -1012,9 +1090,9 @@ function renderTeams() {
       const pendingSac = (state.pendingSacrifices||[]).find(s=>s.teamId===t.id);
       const sacrificeBlock = (isMine && pendingSac) ? `
         <div style="border:2px solid var(--danger);background:#1a0000;padding:14px;margin-bottom:14px">
-          <div style="font-size:16px;font-weight:700;color:var(--danger);letter-spacing:.05em;margin-bottom:4px">🔥 THE BEAST DEMANDS ITS TRIBUTE</div>
+          <div style="font-size:16px;font-weight:700;color:var(--danger);letter-spacing:.05em;margin-bottom:4px">🕯️ THE EMPTY CHAIR DEMANDS ITS TRIBUTE</div>
           <div style="font-size:10px;color:#cc4444;letter-spacing:.2em;text-transform:uppercase;margin-bottom:10px">// the feast has ended // your team has lost // one must remain behind //</div>
-          <div style="font-size:11px;color:var(--fg2);margin-bottom:14px;line-height:1.8;font-style:italic">"what are the roots that clutch, what branches grow out of this stony rubbish?" — choose who stays. the beast does not wait. the beast does not care. the beast is, in some sense, not even watching. and yet.</div>
+          <div style="font-size:11px;color:var(--fg2);margin-bottom:14px;line-height:1.8;font-style:italic">"what are the roots that clutch, what branches grow out of this stony rubbish?" — choose who stays. the guest does not wait. the guest does not care. the guest is, in some sense, not even watching. and yet.</div>
           <div style="display:flex;flex-direction:column;gap:6px">
             ${roster.map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:var(--bg3);border:1px solid #3a0000">
               <div>
@@ -1024,28 +1102,30 @@ function renderTeams() {
               <button class="danger" style="padding:4px 12px;font-size:10px" onclick="sacrificePlayer('${p.id}','${t.id}')">sacrifice</button>
             </div>`).join('')}
           </div>
-          <div style="font-size:10px;color:#664444;margin-top:10px;font-style:italic;text-align:right">// your budget will recover their transfer value //</div>
+          <div style="font-size:10px;color:#664444;margin-top:10px;font-style:italic;text-align:right">// the guest takes what it is owed //</div>
         </div>` : '';
 
       html += `<div class="card" style="border-color:${pendingSac?'var(--danger)':isMine?'#555':''}">
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
           ${dots}<div style="font-size:16px;font-weight:700">${t.name}</div>
           ${rivalBadge}
+          ${tourBadge(t.id)}
           ${isMine ? '<span class="pill live" style="margin-left:auto">your team</span>' : ''}
           ${(pendingSac && !isMine) ? '<span style="font-size:9px;color:var(--danger);margin-left:auto;letter-spacing:.1em;text-transform:uppercase">🔥 awaiting sacrifice</span>' : ''}
         </div>
         ${t.manager ? `<div style="font-size:10px;color:var(--fg3);margin-bottom:2px;letter-spacing:.05em">mgr: ${t.manager}</div>` : ''}
         ${t.homeGround ? `<div style="font-size:10px;color:var(--fg3);margin-bottom:8px;letter-spacing:.05em">⬤ ${t.homeGround}</div>` : ''}
         ${t.motto ? `<div style="font-size:11px;color:var(--fg3);margin-bottom:10px;font-style:italic">"${t.motto}"</div>` : ''}
+        ${racePanel}
         ${historyHtml}
         ${sacrificeBlock}
         ${tacticBar}
-        ${rosterSection(atk,2,'attackers','atk')}
-        ${rosterSection(mid,2,'midfielders','mid')}
-        ${rosterSection(def,2,'defenders','def')}
-        ${rosterSection(gk,1,'goalie','gk')}
+        ${rosterSection(atk,'attackers','atk')}
+        ${rosterSection(mid,'midfielders','mid')}
+        ${rosterSection(def,'defenders','def')}
+        ${rosterSection(gk,'goalie','gk')}
         <div class="brow">
-          ${isMine ? `<button class="primary" onclick="showEditTeam('${t.id}')">edit team</button>` : `<button onclick="claimTeamAndGoDraft('${t.id}')">manage roster</button>`}
+          ${isMine ? `<button class="primary" onclick="showEditTeam('${t.id}')">edit nation</button><button class="warn" onclick="regenerateSquad('${t.id}')">reroll squad</button>` : `<button onclick="claimNation('${t.id}')">represent this nation</button>`}
         </div>
       </div>`;
     });
@@ -1055,15 +1135,19 @@ function renderTeams() {
 
 function setTactics(teamId, tac) {
   if (!state.tactics) state.tactics = {};
+  if (teamHasTrait(teamId,'ancestral_council')) {
+    if (!state.tacticsLockedRound) state.tacticsLockedRound = {};
+    const lockedRound = state.tacticsLockedRound[teamId];
+    if (lockedRound !== undefined && lockedRound === (state.roundNum||0) && state.tactics[teamId]) {
+      flash('the ancestral council has already spoken this round — tactics are locked until the next round');
+      return;
+    }
+    state.tacticsLockedRound[teamId] = state.roundNum||0;
+  }
   state.tactics[teamId] = tac;
   saveState();
   renderTeams();
   flash(`tactics: ${tac}`);
-}
-
-function claimTeamAndGoDraft(id) {
-  sessionStorage.setItem('uwc_myteam', id);
-  switchTab('draft');
 }
 
 // track which rounds are collapsed (collapsed by default after round 1)
@@ -1078,12 +1162,12 @@ function toggleRound(r) {
 function applyEventStyling() {
   const ev = state.activeEvent;
   const configs = {
-    bloodsport:     { bg:'#1a0000', text:'#cc3333', hdr:'#ff4444', fix:'#3a0000', bBg:'#3a0000', bColor:'var(--danger)', bBorder:'var(--danger)', msg:'🩸 blood sport day — wins scored this round count triple' },
-    feast:          { bg:'#1a0800', text:'#cc6633', hdr:'#ff8844', fix:'#3a1a00', bBg:'#3a1000', bColor:'#ff8844',      bBorder:'#ff8844',       msg:'🔥 feast of the beast — rival matches in progress' },
-    feast_sacrifice:{ bg:'#1a0800', text:'#cc6633', hdr:'#ff8844', fix:'#3a1a00', bBg:'#3a1000', bColor:'#ff8844',      bBorder:'#ff8844',       msg:'🔥 feast of the beast — go to the teams tab to make your sacrifice' },
-    narrowing:      { bg:'#1a001a', text:'#aa44cc', hdr:'#cc88ff', fix:'#2a002a', bBg:'#2a0033', bColor:'#cc88ff',      bBorder:'#cc88ff',       msg:'🌀 the narrowing — all player stats halved this round' },
-    inversion:      { bg:'#1a1a00', text:'#ccaa00', hdr:'#ffcc44', fix:'#2a2a00', bBg:'#2a2400', bColor:'#ffcc44',      bBorder:'#ffcc44',       msg:'👁 the inversion — attackers and defenders have swapped roles this round' },
-    reckoning:      { bg:'#001a1a', text:'#009999', hdr:'#44ffdd', fix:'#002a2a', bBg:'#002a2a', bColor:'#44ffdd',      bBorder:'#44ffdd',       msg:'⚡ the reckoning — all teams play all teams this round' },
+    bloodsport:     { bg:'#1a0000', text:'#cc3333', hdr:'#ff4444', fix:'#3a0000', bBg:'#3a0000', bColor:'var(--danger)', bBorder:'var(--danger)', msg:'🩸 the wild hunt — wins scored this round count triple' },
+    feast:          { bg:'#1a0800', text:'#cc6633', hdr:'#ff8844', fix:'#3a1a00', bBg:'#3a1000', bColor:'#ff8844',      bBorder:'#ff8844',       msg:'🔥 feast of the empty chair — rival matches in progress' },
+    feast_sacrifice:{ bg:'#1a0800', text:'#cc6633', hdr:'#ff8844', fix:'#3a1a00', bBg:'#3a1000', bColor:'#ff8844',      bBorder:'#ff8844',       msg:'🔥 feast of the empty chair — go to the teams tab to make your sacrifice' },
+    narrowing:      { bg:'#1a001a', text:'#aa44cc', hdr:'#cc88ff', fix:'#2a002a', bBg:'#2a0033', bColor:'#cc88ff',      bBorder:'#cc88ff',       msg:'🌀 the shortest day — all player stats halved this round' },
+    inversion:      { bg:'#1a1a00', text:'#ccaa00', hdr:'#ffcc44', fix:'#2a2a00', bBg:'#2a2400', bColor:'#ffcc44',      bBorder:'#ffcc44',       msg:'👁 the turning — attackers and defenders have swapped roles this round' },
+    reckoning:      { bg:'#001a1a', text:'#009999', hdr:'#44ffdd', fix:'#002a2a', bBg:'#002a2a', bColor:'#44ffdd',      bBorder:'#44ffdd',       msg:'⚡ the gathering — all teams play all teams this round' },
   };
   const cfg = ev ? configs[ev] : null;
   ['tab-league','tab-teams','tab-standings'].forEach(tabId => {
@@ -1111,7 +1195,9 @@ function renderLeague() {
   applyEventStyling();
   // ── Schedule ────────────────────────────────────────────────────────────
   const sg = document.getElementById('scheduleGrid');
-  if (sg) {
+  if (sg && tourActive()) {
+    sg.innerHTML = tournamentScheduleHtml();
+  } else if (sg) {
     const teams = state.teams;
     if (teams.length < 2) {
       sg.innerHTML = '<div class="notice">need 2+ teams for a schedule</div>';
@@ -1147,7 +1233,7 @@ function renderLeague() {
           const pairKey = [hId,aId].sort().join('|');
           const pairCount = pairCounts[pairKey]||0;
           const isRivalry = pairCount >= rivalryMax && rivalryMax > 1;
-          const rivalLabel = isRivalry ? `<span style="font-size:9px;color:var(--danger);letter-spacing:.08em;margin:0 4px">⚡ Blood Bath ⚡</span>` : 'vs';
+          const rivalLabel = isRivalry ? `<span style="font-size:9px;color:var(--danger);letter-spacing:.08em;margin:0 4px">❄ Old Grudge ❄</span>` : 'vs';
           return `<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px">
             <div style="flex:1;display:flex;align-items:center;gap:5px">
               <span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${hColor}"></span>
@@ -1238,9 +1324,9 @@ function renderLeague() {
 
     // Detect event label for this round
     const eventLabels = {
-      isFeast:      { text: 'feast of the beast that has no name', emoji: '🔥', color: 'var(--danger)' },
-      isBloodsport: { text: 'blood sport day',                     emoji: '🩸', color: 'var(--danger)' },
-      isReckoning:  { text: 'the reckoning',                       emoji: '⚡', color: '#44ffdd' },
+      isFeast:      { text: 'the feast of the empty chair', emoji: '🔥', color: 'var(--danger)' },
+      isBloodsport: { text: 'the wild hunt',                     emoji: '🩸', color: 'var(--danger)' },
+      isReckoning:  { text: 'the gathering',                       emoji: '⚡', color: '#44ffdd' },
     };
     let eventLabel = '';
     for (const [flag, info] of Object.entries(eventLabels)) {
@@ -1250,9 +1336,10 @@ function renderLeague() {
       }
     }
 
+    const stageLbl = rGames[0].stageLabel ? ` <span style="color:var(--good);font-weight:500;font-size:10px;letter-spacing:.08em;text-transform:none">// ${rGames[0].stageLabel}</span>` : '';
     return `
       <div class="round-hdr" onclick="toggleRound('${r}')">
-        <span>round ${r}${eventLabel} &nbsp;<span style="color:var(--fg3);font-weight:400;letter-spacing:.05em;text-transform:none;font-size:10px">${matchCount} match${matchCount!==1?'es':''}</span></span>
+        <span>round ${r}${stageLbl}${eventLabel} &nbsp;<span style="color:var(--fg3);font-weight:400;letter-spacing:.05em;text-transform:none;font-size:10px">${matchCount} match${matchCount!==1?'es':''}</span></span>
         <span class="round-toggle">${collapsed ? '▸' : '▾'}</span>
       </div>
       <div class="round-body${collapsed?' collapsed':''}">
@@ -1264,6 +1351,7 @@ function renderLeague() {
 
 function renderStandings() {
   applyEventStyling();
+  renderTournamentPanel();
   const tbl = document.getElementById('standingsTable'); if (!tbl) return;
   const ts = state.teams.map(t => {
     const games = (state.games||[]).filter(g=>g.homeId===t.id||g.awayId===t.id);
@@ -1285,7 +1373,7 @@ function renderStandings() {
     tbl.innerHTML = `<div class="srow" style="color:var(--fg3);font-size:10px"><div>#</div><div>team</div><div>W-D-L</div><div>pts</div></div>
     ${ts.map((t,i)=>`<div class="srow">
       <div style="color:var(--fg3)">${i+1}</div>
-      <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${t.color||t.colors?.[0]||'#888'};margin-right:5px"></span>${t.emoji?t.emoji+' ':''}${t.name}${i===0&&ts[0].pts>0?' 👑':''}</div>
+      <div><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${t.color||t.colors?.[0]||'#888'};margin-right:5px"></span>${t.emoji?t.emoji+' ':''}${t.name}${i===0&&ts[0].pts>0?' 👑':''}${tourElim(t.id)?' <span style="color:var(--danger);font-size:10px">✕ '+tourElim(t.id)+'</span>':''}${(state.tournament&&state.tournament.phase==='complete'&&state.tournament.champion===t.id)?' 🏆':''}</div>
       <div style="color:var(--fg2)">${t.w}-${t.d}-${t.l}</div>
       <div style="color:var(--good)">${t.pts}</div>
     </div>`).join('')}`;
@@ -1311,28 +1399,18 @@ function renderStandings() {
 function renderOwner() {
   const li = document.getElementById('leagueNameInput'); if (li) li.value = state.leagueName||'';
   const si = document.getElementById('seasonNameInput'); if (si) si.value = state.seasonName||'';
-  const ws = document.getElementById('windowStatus');
-  const wb = document.getElementById('windowToggleBtn');
-  const open = state.transferWindowOpen !== false;
-  if (ws) { ws.textContent = open ? 'open' : 'closed'; ws.style.color = open ? 'var(--good)' : 'var(--danger)'; }
-  if (wb) { wb.textContent = open ? 'close window' : 'open window'; wb.className = open ? 'danger' : 'good'; }
   renderWeightEditor();
   renderOwnerTeams();
   renderInjuryManager();
   renderPlayerEditor();
   renderEventStatus();
-}
-
-function toggleTransferWindow() {
-  state.transferWindowOpen = state.transferWindowOpen === false ? true : false;
-  saveState(); renderOwner(); renderDraft();
-  flash(`transfer window ${state.transferWindowOpen !== false ? 'opened' : 'closed'}`);
+  renderTournamentOwner();
 }
 
 function renderInjuryManager() {
   const el = document.getElementById('injuryManager'); if (!el) return;
   const allDrafted = Object.entries(state.draftedBy).map(([pid])=>state.players.find(p=>p.id===pid)).filter(Boolean);
-  if (!allDrafted.length) { el.innerHTML = '<div class="notice">no players drafted yet</div>'; return; }
+  if (!allDrafted.length) { el.innerHTML = '<div class="notice">no nation squads generated yet</div>'; return; }
   const injuries = state.injuries || {};
   el.innerHTML = `<div style="font-size:10px;color:var(--fg3);margin-bottom:10px;letter-spacing:.05em">mark players as injured — they will be excluded from simulations until cleared</div>` +
     allDrafted.map(p => {
@@ -1350,10 +1428,27 @@ function renderInjuryManager() {
 }
 
 function markInjured(pid) {
+  const tid = state.draftedBy ? state.draftedBy[pid] : null;
+  if (tid && teamHasTrait(tid,'golem_forged')) {
+    flash('snow-wrought bodies do not break — this player is immune to injury');
+    return;
+  }
   if (!state.injuries) state.injuries = {};
   state.injuries[pid] = true;
+  let msg = 'player marked injured';
+  if (tid && teamHasTrait(tid,'blood_pact')) {
+    const p = state.players.find(pl=>pl.id===pid);
+    if (p && !p._scarred) {
+      const fields = ['spd','str','def','vis','stm'];
+      const f = rnd(fields);
+      const statName = (state.stats.find(s=>s.id===f)||{}).name || f;
+      p[f] = Math.max(1, (p[f]||0) - 10);
+      p._scarred = true;
+      msg = `the bargain comes due — ${p.name}'s ${statName} is permanently scarred (-10)`;
+    }
+  }
   saveState(); renderInjuryManager(); renderTeams(); renderPlayers();
-  flash('player marked injured');
+  flash(msg);
 }
 
 function clearInjury(pid) {
@@ -1377,13 +1472,14 @@ function saveWeights() { saveState(); render(); flash('weights saved'); }
 
 function renderOwnerTeams() {
   const el = document.getElementById('ownerTeams'); if (!el) return;
-  if (!state.teams.length) { el.innerHTML = '<div class="notice">no teams to manage</div>'; return; }
+  if (!state.teams.length) { el.innerHTML = '<div class="notice">no nations to manage</div>'; return; }
   el.innerHTML = state.teams.map(t => {
     const roster = Object.entries(state.draftedBy).filter(([pid,tid])=>tid===t.id).length;
+    const race = (state.races||{})[t.id];
     const dots = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${t.color||t.colors?.[0]||'#888'};margin-right:3px"></span>${t.emoji?`<span style="font-size:14px;margin-right:4px">${t.emoji}</span>`:''}`;
     return `<div class="team-list-card">
       ${dots}
-      <div style="flex:1"><div style="font-weight:700">${t.name}</div><div style="font-size:10px;color:var(--fg3)">${roster}/7 players drafted</div></div>
+      <div style="flex:1"><div style="font-weight:700">${t.name}</div><div style="font-size:10px;color:var(--fg3)">${race?race.raceName||'unnamed race':'no race'} &nbsp;|&nbsp; ${roster} players in squad</div></div>
       <button class="danger" style="padding:5px 12px;font-size:10px" onclick="ownerDeleteTeam('${t.id}')">delete</button>
     </div>`;
   }).join('');
@@ -1391,12 +1487,14 @@ function renderOwnerTeams() {
 
 function ownerDeleteTeam(id) {
   const t = state.teams.find(t=>t.id===id);
-  if (!t || !confirm(`delete team "${t.name}"? their drafted players will be released.`)) return;
-  Object.keys(state.draftedBy).forEach(pid => { if (state.draftedBy[pid]===id) delete state.draftedBy[pid]; });
+  if (tourActive()) { flash('dissolve the tournament before removing a nation'); return; }
+  if (!t || !confirm(`delete nation "${t.name}"? their squad will be released.`)) return;
+  Object.keys(state.draftedBy).forEach(pid => { if (state.draftedBy[pid]===id) { delete state.draftedBy[pid]; state.players = state.players.filter(p=>p.id!==pid); } });
   state.teams = state.teams.filter(t=>t.id!==id);
   state.games = state.games.filter(g=>g.homeId!==id&&g.awayId!==id);
+  if (state.races) delete state.races[id];
   if (sessionStorage.getItem('uwc_myteam')===id) sessionStorage.removeItem('uwc_myteam');
-  saveState(); render(); flash('team deleted');
+  saveState(); render(); flash('nation deleted');
 }
 
 function renderPlayerEditor() {
@@ -1415,6 +1513,14 @@ function updatePlayer(id, field, value) {
   if (p) p[field] = value;
 }
 
+function removePlayer(id) {
+  state.players = state.players.filter(p=>p.id!==id);
+  if (state.draftedBy) delete state.draftedBy[id];
+  if (state.injuries) delete state.injuries[id];
+  if (state.potmCounts) delete state.potmCounts[id];
+  saveState(); render(); flash('player removed');
+}
+
 function addPlayer() {
   const id = 'p_' + Date.now() + '_' + Math.floor(Math.random()*1000);
   const blank = {};
@@ -1428,26 +1534,27 @@ function savePlayers() {
   saveState(); render(); flash('players saved');
 }
 function resetLeague() {
-  if (!confirm('reset all teams, drafts, and games? players and settings remain.')) return;
+  if (!confirm('reset all nations, races, and games? league settings remain.')) return;
   state.teams = []; state.draftedBy = {}; state.games = []; state.roundNum = 0;
+  state.players = []; state.races = {}; state.tournament = null;
   sessionStorage.removeItem('uwc_myteam');
   saveState(); render(); flash('league reset');
 }
 
 // ─── WEATHER SYSTEM ──────────────────────────────────────────────────────────
 const WEATHER_TABLE = [
-  { min:1,  max:30, name:'fair & mild',                     icon:'☀️',  color:'#ffcc44', effect:'none',        desc:'Conditions are unremarkable. The pitch is dry. The sky is the usual sky.' },
-  { min:31, max:50, name:'stormy',                           icon:'⛈️',  color:'#44ccff', effect:'storm',       desc:'Rain hammers the pitch.' },
-  { min:51, max:55, name:'earthquake',                       icon:'🌋',  color:'#ff8844', effect:'quake',       desc:'The ground moves. All stats are heightened unpredictably. Nothing can be relied upon.' },
-  { min:56, max:60, name:'ravens',                           icon:'🐦‍⬛', color:'#cc88ff', effect:'ravens',      desc:'A murder of ravens settles on the crossbars. They watch everything.' },
-  { min:61, max:65, name:'upside down',                      icon:'🙃',  color:'#88ff44', effect:'upside_down', desc:'Something is inverted' },
-  { min:66, max:70, name:'eerie mist',                       icon:'🌫️',  color:'#ff4444', effect:'mist',        desc:'A pale mist rolls in from no particular direction. Watch yourself.' },
-  { min:71, max:75, name:'odd figures hover over the pitch', icon:'👁️',  color:'#8844ff', effect:'figures',     desc:'They do not interfere. They observe.' },
-  { min:76, max:80, name:'sudden blackout',                  icon:'⬛',  color:'#444444', effect:'blackout',    desc:'The lights go out. All players are reduced to nothing except one, who becomes everything.' },
-  { min:81, max:85, name:'the beast that has no name',       icon:'❓',  color:'#ff4444', effect:'beast',       desc:'It arrives. It watches. It has no effect on the score. The players do not speak of it afterward.' },
-  { min:86, max:90, name:'quicksand',                        icon:'🏜️',  color:'#ff8844', effect:'quicksand',   desc:'The pitch thickens underfoot..' },
-  { min:91, max:95, name:'zero gravity forcefield explodes', icon:'🌀',  color:'#44ff88', effect:'gravity',     desc:'For reasons that remain classified, goalies and midfielders achieve extraordinary things.' },
-  { min:96, max:100,name:'no weather is present',            icon:'🤔',  color:'#888888', effect:'reroll',      desc:'Which seems odd. The league does not comment.' },
+  { min:1,  max:30, name:'a still, clear night',                 icon:'🌙',  color:'#ffcc44', effect:'none',        desc:'Frost on the pitch, stars overhead. Nothing is wrong, which is itself a little suspicious.' },
+  { min:31, max:50, name:'blizzard',                             icon:'🌨️',  color:'#44ccff', effect:'storm',       desc:'Snow comes in sideways and does not stop.' },
+  { min:51, max:55, name:'the ice shifts',                       icon:'🧊',  color:'#ff8844', effect:'quake',       desc:'The frozen ground groans and rearranges itself. All stats are heightened unpredictably. Nothing can be relied upon.' },
+  { min:56, max:60, name:'carolers on the touchline',            icon:'🔔',  color:'#cc88ff', effect:'ravens',      desc:'A choir lines the touchline in matching coats. They sing without breathing, and the players find they cannot stop moving to the tempo.' },
+  { min:61, max:65, name:'the tree hangs upside down',           icon:'🎄',  color:'#88ff44', effect:'upside_down', desc:'Something is inverted. The tree behind the east stand has been growing downward since morning.' },
+  { min:66, max:70, name:'woodsmoke fog',                        icon:'🌫️',  color:'#ff4444', effect:'mist',        desc:'A pale smoke drifts in from chimneys that were not there yesterday. Watch yourself.' },
+  { min:71, max:75, name:'figures in the lit windows',           icon:'👁️',  color:'#8844ff', effect:'figures',     desc:'Silhouettes stand in every window of the stands. They do not interfere. They are counting.' },
+  { min:76, max:80, name:'the lights go out; one candle remains',icon:'🕯️',  color:'#444444', effect:'blackout',    desc:'Every light in the ground fails. All players are reduced to nothing except one, who becomes the candle.' },
+  { min:81, max:85, name:'the guest who has no name',            icon:'❓',  color:'#ff4444', effect:'beast',       desc:'It arrives. It sits at the place laid for it. It has no effect on the score. The players do not speak of it afterward.' },
+  { min:86, max:90, name:'deep drifts',                          icon:'❄️',  color:'#ff8844', effect:'quicksand',   desc:'The pitch thickens underfoot. The snow is to the knee, and then past it.' },
+  { min:91, max:95, name:'the weightless hour',                  icon:'⭐',  color:'#44ff88', effect:'gravity',     desc:'The ornaments lift from the branches and, for reasons that remain classified, so do the goalies and midfielders. They achieve extraordinary things.' },
+  { min:96, max:100,name:'the sky holds its breath',             icon:'🤔',  color:'#888888', effect:'reroll',      desc:'No weather is present, which seems odd. The league does not comment.' },
 ];
 
 function rollWeather() {
@@ -1532,6 +1639,16 @@ function applyWeather(player, weather, allPlayers) {
     }
   }
 
+  // Racial weather synergy — e.g. the Sunken Court surges further in storms
+  const _tid = state.draftedBy ? state.draftedBy[p.id] : null;
+  if (_tid) {
+    teamTraitDefs(_tid).forEach(t => {
+      if (t.weatherSynergy && t.weatherSynergy === ef) {
+        ['spd','str','def','vis','stm'].forEach(f => p[f] = Math.min(100, Math.round((p[f]||0) * 1.12)));
+      }
+    });
+  }
+
   return p;
 }
 
@@ -1563,11 +1680,381 @@ function generateSchedule(teams) {
   return rounds;
 }
 
+// ─── THE TOURNAMENT ──────────────────────────────────────────────────────────
+// Group stage → single-elimination knockout. Eliminated nations stop appearing
+// in the schedule entirely. Stored in state.tournament using arrays of plain
+// objects only (Firebase mangles nested arrays), and always re-normalised on read
+// because Firebase drops empty arrays/objects.
+const GROUP_NAMES = ['hearth','wreath','lantern','frost','evergreen','ember','bells','candle'];
+
+const LOTS_LINES = [
+  (w,s) => `Level at the final whistle, the tie went to lots. ${w} drew the longer straw from a bowl of cold ashes (${s}). No one has accounted for the shorter one.`,
+  (w,s) => `The tie was settled by lots, drawn by a child no one recognised. ${w} advanced (${s}). The child was not seen leaving.`,
+  (w,s) => `Neither side could be parted, so the candles were lit and the longer-burning flame was declared the winner: ${w} (${s}). The shorter candle was thanked.`,
+  (w,s) => `A deadlock. The lots were cast into the snow and ${w} came up (${s}). The snow has since declined to comment.`,
+];
+
+const EULOGY_LINES = [
+  (n,s) => `The candle of ${n} was pinched out at ${s}. Their windows are still lit. No one is inside.`,
+  (n,s) => `${n} are gone from the tournament (${s}). Their bells were heard ringing in the empty stands for some time after.`,
+  (n,s) => `${n} leave at ${s}. A single place at the table has been cleared, and no one will say who cleared it.`,
+  (n,s) => `The long night has taken ${n} (${s}). Their footprints lead to the centre circle and stop.`,
+  (n,s) => `${n} have fallen at ${s}. The wreath on their door has gone brown. It was green this morning.`,
+];
+
+function tourActive() { const t = state.tournament; return !!(t && (t.phase === 'group' || t.phase === 'knockout')); }
+function tourNorm(t) {
+  if (!t) return t;
+  t.groups = t.groups || [];
+  t.groups.forEach(g => { g.teamIds = g.teamIds || []; });
+  t.fixtures = t.fixtures || [];
+  t.bracket = t.bracket || [];
+  t.bracket.forEach(r => { r.matches = r.matches || []; });
+  t.eliminated = t.eliminated || {};
+  t.eulogies = t.eulogies || [];
+  t.qualifiers = t.qualifiers || [];
+  return t;
+}
+function tourElim(teamId) { const t = state.tournament; return (t && t.eliminated && t.eliminated[teamId]) || ''; }
+function tourEntered(teamId) {
+  const t = state.tournament; if (!t) return false;
+  return (t.groups || []).some(g => (g.teamIds || []).includes(teamId));
+}
+function tourLabel(id) {
+  const tm = state.teams.find(t => t.id === id);
+  if (!tm) return '<span style="color:var(--fg3)">unknown</span>';
+  const col = tm.color || tm.colors?.[0] || '#888';
+  return `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${col};margin-right:5px"></span>${tm.emoji ? tm.emoji + ' ' : ''}${tm.name}`;
+}
+function tourBadge(teamId) {
+  const t = state.tournament; if (!t) return '';
+  if (t.phase === 'complete' && t.champion === teamId) return '<span class="pill live">🏆 champions</span>';
+  const e = tourElim(teamId);
+  if (e) return `<span class="pill" style="border-color:var(--danger);color:var(--danger)">✕ fell at ${e}</span>`;
+  if (!tourEntered(teamId)) return '<span class="pill">awaiting the next gathering</span>';
+  if (t.phase === 'complete') return '';
+  return '<span class="pill w">in the tournament</span>';
+}
+
+function nextPow2(n) { let p = 1; while (p < n) p *= 2; return p; }
+function prevPow2(n) { let p = 1; while (p * 2 <= n) p *= 2; return p; }
+// Standard bracket order so seed 1 meets the lowest seed and the top seeds
+// can only meet late: size 8 → [1,8,4,5,2,7,3,6]
+function seedOrder(size) {
+  let order = [1];
+  while (order.length < size) {
+    const total = order.length * 2, next = [];
+    order.forEach(s => { next.push(s, total + 1 - s); });
+    order = next;
+  }
+  return order;
+}
+function knockoutRoundName(matchCount) {
+  if (matchCount === 1) return 'the final';
+  if (matchCount === 2) return 'the semifinals';
+  if (matchCount === 4) return 'the quarterfinals';
+  return `the round of ${matchCount * 2}`;
+}
+
+function startTournament() {
+  if (tourActive()) { flash('a tournament is already underway'); return; }
+  if (state.teams.length < 4) { flash('a tournament needs at least 4 nations'); return; }
+  if (state.activeEvent) { flash('end the active event before beginning the tournament'); return; }
+  const noSquad = state.teams.find(t => !Object.values(state.draftedBy).includes(t.id));
+  if (noSquad) { flash(`${noSquad.name} has no squad — every nation needs players`); return; }
+  if (!confirm('begin the tournament? nations are drawn into groups, squads are sealed, and nations knocked out stop playing.')) return;
+
+  const ids = shuffle(state.teams.map(t => t.id));
+  const n = ids.length;
+  const numGroups = n <= 5 ? 1 : Math.ceil(n / 4);
+  const base = Math.floor(n / numGroups), extra = n % numGroups;
+  const groups = [];
+  let cursor = 0;
+  for (let i = 0; i < numGroups; i++) {
+    const size = base + (i < extra ? 1 : 0);
+    const nm = GROUP_NAMES[i % GROUP_NAMES.length] + (i >= GROUP_NAMES.length ? ' ' + (Math.floor(i / GROUP_NAMES.length) + 1) : '');
+    groups.push({ name: nm, teamIds: ids.slice(cursor, cursor + size) });
+    cursor += size;
+  }
+  const fixtures = [];
+  groups.forEach((g, gi) => {
+    const sched = generateSchedule(g.teamIds.map(id => ({ id })));
+    sched.forEach((slot, r) => slot.pairs.forEach(([h, a], k) => {
+      fixtures.push({ id: `g${gi}-${r + 1}-${k}`, group: g.name, md: r + 1, h, a, done: false });
+    }));
+  });
+
+  const prev = (state.tournament && state.tournament.number) || 0;
+  state.tournament = {
+    number: prev + 1, id: 'tour' + Date.now(), phase: 'group',
+    groups, fixtures, bracket: [], eliminated: {}, eulogies: [], qualifiers: [],
+    champion: '', startedRound: state.roundNum || 0,
+  };
+  saveState(); render();
+  flash(`the tournament begins — ${n} nations drawn into ${numGroups} group${numGroups !== 1 ? 's' : ''}`);
+}
+
+function dissolveTournament() {
+  if (!state.tournament) return;
+  if (!confirm('dissolve the tournament? results already played stay in the match log, but the groups and bracket are cleared and the league returns to the endless round-robin.')) return;
+  state.tournament = null;
+  saveState(); render();
+  flash('the tournament has been dissolved');
+}
+
+// Returns the next batch of matches to play, or null if there is nothing left.
+function tournamentNextSlot() {
+  const t = tourNorm(state.tournament);
+  if (!t) return null;
+  if (t.phase === 'group') {
+    const open = t.fixtures.filter(f => !f.done);
+    if (!open.length) return null;
+    const md = Math.min(...open.map(f => f.md));
+    const fx = open.filter(f => f.md === md);
+    const maxMd = Math.max(...t.fixtures.map(f => f.md));
+    return { stage: 'group', label: `group stage · matchday ${md} of ${maxMd}`, pairs: fx.map(f => [f.h, f.a]), tags: fx.map(f => f.group), fixtureIds: fx.map(f => f.id), byeId: null };
+  }
+  if (t.phase === 'knockout') {
+    const r = t.bracket.find(r => r.matches.some(m => !m.winner));
+    if (!r) return null;
+    const ms = r.matches.filter(m => !m.winner);
+    return { stage: 'knockout', label: r.name, roundName: r.name, pairs: ms.map(m => [m.h, m.a]), tags: ms.map(() => ''), matchIds: ms.map(m => m.id), byeId: null };
+  }
+  return null;
+}
+
+function groupStandings(t, group) {
+  const rows = group.teamIds.map(id => ({ id, p: 0, w: 0, l: 0, d: 0, gf: 0, ga: 0, pts: 0 }));
+  (state.games || []).filter(g => g.tourId === t.id && g.stage === 'group').forEach(g => {
+    const hr = rows.find(r => r.id === g.homeId), ar = rows.find(r => r.id === g.awayId);
+    if (!hr || !ar) return;
+    hr.p++; ar.p++;
+    hr.gf += g.homeScore; hr.ga += g.awayScore; ar.gf += g.awayScore; ar.ga += g.homeScore;
+    const win = g.isBloodsport ? 9 : 3; // the wild hunt still triples a win
+    if (g.homeScore > g.awayScore) { hr.w++; ar.l++; hr.pts += win; }
+    else if (g.awayScore > g.homeScore) { ar.w++; hr.l++; ar.pts += win; }
+    else { hr.d++; ar.d++; hr.pts++; ar.pts++; }
+  });
+  rows.sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.id.localeCompare(b.id));
+  return rows;
+}
+
+function eliminateNation(t, teamId, stageName, scoreStr) {
+  if (t.eliminated[teamId]) return '';
+  t.eliminated[teamId] = stageName;
+  const team = state.teams.find(x => x.id === teamId);
+  const name = team ? team.name : 'an unknown nation';
+  const text = rnd(EULOGY_LINES)(name, stageName, scoreStr || '');
+  t.eulogies.push({ teamId, name, stage: stageName, text, round: state.roundNum || 0 });
+  return text;
+}
+function appendToTeamGame(roundGames, teamId, text) {
+  if (!text) return;
+  const g = roundGames.find(g => g.homeId === teamId || g.awayId === teamId);
+  if (g) g.report = (g.report || '') + ' ' + text;
+}
+
+function buildKnockoutRound(idx, pairs) {
+  return {
+    name: knockoutRoundName(pairs.length),
+    matches: pairs.map(([h, a], i) => ({ id: `k${idx}-${i}`, h, a, winner: '', sh: 0, sa: 0, pens: '' })),
+  };
+}
+
+function finishGroupStage(t, roundGames) {
+  const tables = t.groups.map(g => ({ g, rows: groupStandings(t, g) }));
+  const n = t.groups.reduce((s, g) => s + g.teamIds.length, 0);
+  const per = (r, k) => r.p ? r[k] / r.p : 0; // per-game so uneven groups compare fairly
+  const cmp = (a, b) => per(b,'pts') - per(a,'pts') || (per(b,'gf') - per(b,'ga')) - (per(a,'gf') - per(a,'ga')) || per(b,'gf') - per(a,'gf') || a.id.localeCompare(b.id);
+
+  let Q;
+  if (t.groups.length === 1) Q = prevPow2(n);
+  else { Q = nextPow2(t.groups.length * 2); if (Q > n) Q = prevPow2(n); }
+  Q = Math.max(2, Q);
+
+  const winners = tables.map(x => x.rows[0]).sort(cmp);
+  const runners = tables.map(x => x.rows[1]).filter(Boolean).sort(cmp);
+  const rest = tables.flatMap(x => x.rows.slice(2)).sort(cmp);
+  const seeds = [...winners, ...runners, ...rest].slice(0, Q).map(r => r.id);
+
+  tables.forEach(x => x.rows.forEach(r => {
+    if (!seeds.includes(r.id)) appendToTeamGame(roundGames, r.id, eliminateNation(t, r.id, 'the group stage', ''));
+  }));
+
+  t.qualifiers = seeds;
+  const order = seedOrder(Q);
+  const pairs = [];
+  for (let i = 0; i < Q / 2; i++) pairs.push([seeds[order[2 * i] - 1], seeds[order[2 * i + 1] - 1]]);
+  t.bracket = [buildKnockoutRound(0, pairs)];
+  t.phase = 'knockout';
+  return [`group stage complete — ${Q} nations advance, ${n - Q} fall`];
+}
+
+// Called for every match in a tournament round, right after the report is written.
+function tournamentDecorateGame(g, slot) {
+  const t = state.tournament;
+  g.tourId = t.id; g.stage = slot.stage; g.stageLabel = slot.label;
+  if (slot.stage !== 'knockout') return;
+  if (g.homeScore === g.awayScore) {
+    let hp = 0, ap = 0;
+    for (let i = 0; i < 5; i++) { if (roll(0.72)) hp++; if (roll(0.72)) ap++; }
+    let guard = 0;
+    while (hp === ap && guard++ < 40) { if (roll(0.72)) hp++; if (roll(0.72)) ap++; }
+    if (hp === ap) hp++;
+    g.shootout = { home: hp, away: ap };
+    g.winnerId = hp > ap ? g.homeId : g.awayId;
+    const wName = hp > ap ? g.home : g.away;
+    g.report = (g.report || '') + ' ' + rnd(LOTS_LINES)(wName, `${hp}–${ap}`);
+  } else {
+    g.winnerId = g.homeScore > g.awayScore ? g.homeId : g.awayId;
+  }
+}
+
+// Called once per simulated tournament round, after the games are in state.games.
+// Records results, eliminates losers, and moves the tournament to its next phase.
+function tournamentAdvance(slot, roundGames) {
+  const t = tourNorm(state.tournament);
+  const notes = [];
+  if (slot.stage === 'group') {
+    slot.fixtureIds.forEach(id => { const f = t.fixtures.find(f => f.id === id); if (f) f.done = true; });
+    if (!t.fixtures.some(f => !f.done)) notes.push(...finishGroupStage(t, roundGames));
+    return notes;
+  }
+  const allMatches = t.bracket.flatMap(r => r.matches);
+  slot.matchIds.forEach(id => {
+    const m = allMatches.find(m => m.id === id); if (!m) return;
+    const g = roundGames.find(g => g.homeId === m.h && g.awayId === m.a);
+    m.winner = g ? g.winnerId : m.h; // if a nation vanished mid-round, advance the other
+    if (g) {
+      m.sh = g.homeScore; m.sa = g.awayScore;
+      m.pens = g.shootout ? `${g.shootout.home}–${g.shootout.away}` : '';
+    }
+    const loser = m.winner === m.h ? m.a : m.h;
+    const scoreStr = g ? `${g.homeScore}–${g.awayScore}${g.shootout ? ' (lots)' : ''}` : '';
+    const text = eliminateNation(t, loser, slot.roundName, scoreStr);
+    appendToTeamGame(roundGames, loser, text);
+  });
+  const cur = t.bracket.find(r => r.matches.some(m => m.id === slot.matchIds[0]));
+  if (cur && cur.matches.every(m => m.winner)) {
+    if (cur.matches.length === 1) {
+      t.champion = cur.matches[0].winner;
+      t.phase = 'complete';
+      t.finishedRound = state.roundNum || 0;
+      const ch = state.teams.find(x => x.id === t.champion);
+      notes.push(`${ch ? ch.name : 'the winners'} are crowned keepers of the long night`);
+    } else {
+      const w = cur.matches.map(m => m.winner), pairs = [];
+      for (let i = 0; i < w.length; i += 2) pairs.push([w[i], w[i + 1]]);
+      t.bracket.push(buildKnockoutRound(t.bracket.length, pairs));
+      notes.push(`${knockoutRoundName(pairs.length)} are set`);
+    }
+  }
+  return notes;
+}
+
+function tournamentScheduleHtml() {
+  const t = state.tournament;
+  const slot = tournamentNextSlot();
+  if (!slot) return '<div class="notice">the tournament has run its course</div>';
+  const rows = slot.pairs.map(([h, a], i) => `<div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px">
+      <div style="flex:1">${tourLabel(h)}</div>
+      <div style="font-size:10px;color:var(--fg3);padding:0 6px;text-align:center">${slot.tags[i] ? slot.tags[i] + ' · ' : ''}vs</div>
+      <div style="flex:1;text-align:right">${tourLabel(a)}</div>
+    </div>`).join('');
+  return `<div style="font-size:10px;color:var(--warn);letter-spacing:.15em;text-transform:uppercase;margin-bottom:4px">round ${(state.roundNum || 0) + 1} <span style="color:var(--good)">// next</span> — ${slot.label}</div>
+    <div style="background:var(--bg2);border:1px solid var(--border);padding:8px 12px">${rows}</div>`;
+}
+
+function renderTournamentPanel() {
+  const el = document.getElementById('tournamentPanel'); if (!el) return;
+  const t = state.tournament;
+  if (!t) { el.innerHTML = '<div class="notice">no tournament has been called — the league runs as an endless round-robin until the owner begins one</div>'; return; }
+  tourNorm(t);
+
+  let banner;
+  if (t.phase === 'complete') {
+    const ch = state.teams.find(x => x.id === t.champion);
+    banner = `<div style="border:1px solid var(--good);background:#0a1a0a;padding:16px;text-align:center;margin-bottom:16px">
+      <div style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--good);margin-bottom:6px">the long night is over</div>
+      <div style="font-size:20px;font-weight:700">🏆 ${ch ? (ch.emoji ? ch.emoji + ' ' : '') + ch.name : 'unknown'}</div>
+      <div style="font-size:11px;color:var(--fg2);margin-top:6px;font-style:italic">keepers of the last candle. everyone else has gone home. probably.</div>
+    </div>`;
+  } else {
+    const slot = tournamentNextSlot();
+    banner = `<div style="font-size:11px;color:var(--warn);letter-spacing:.12em;text-transform:uppercase;margin-bottom:14px">tournament ${t.number} // ${t.phase === 'group' ? 'group stage' : 'knockout'}${slot ? ' // next: ' + slot.label : ''}</div>`;
+  }
+
+  const groupsHtml = t.groups.map(g => {
+    const rows = groupStandings(t, g);
+    const decided = t.phase !== 'group';
+    return `<div style="margin-bottom:14px">
+      <div style="font-size:10px;color:var(--fg3);letter-spacing:.15em;text-transform:uppercase;margin-bottom:4px">group · ${g.name}</div>
+      <div style="background:var(--bg2);border:1px solid var(--border);padding:4px 12px">
+        <div class="grow" style="color:var(--fg3);font-size:10px"><div>#</div><div>nation</div><div>P</div><div>W-D-L</div><div>GD</div><div>pts</div></div>
+        ${rows.map((r, i) => {
+          const out = decided && !t.qualifiers.includes(r.id);
+          const through = decided ? t.qualifiers.includes(r.id) : i < 2;
+          return `<div class="grow" style="${out ? 'opacity:.45' : ''}">
+            <div style="color:${through ? 'var(--good)' : 'var(--fg3)'}">${i + 1}</div>
+            <div>${tourLabel(r.id)}${out ? ' <span style="color:var(--danger);font-size:10px">✕</span>' : ''}</div>
+            <div style="color:var(--fg2)">${r.p}</div>
+            <div style="color:var(--fg2)">${r.w}-${r.d}-${r.l}</div>
+            <div style="color:var(--fg2)">${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</div>
+            <div style="color:var(--good)">${r.pts}</div>
+          </div>`;
+        }).join('')}
+      </div></div>`;
+  }).join('');
+
+  let bracketHtml = '';
+  if (t.bracket.length) {
+    const teamRow = (id, goals, win, lose) => `<div class="bteam${win ? ' win' : ''}${lose ? ' lose' : ''}"><span>${tourLabel(id)}</span><span>${goals}</span></div>`;
+    bracketHtml = `<div class="slabel" style="margin-top:18px">the bracket</div><div class="bracket">${t.bracket.map(r => `
+      <div class="bround"><div style="font-size:10px;color:var(--fg3);letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px">${r.name}</div>
+      ${r.matches.map(m => {
+        const done = !!m.winner;
+        return `<div class="bmatch">${teamRow(m.h, done ? m.sh : '', done && m.winner === m.h, done && m.winner !== m.h)}${teamRow(m.a, done ? m.sa : '', done && m.winner === m.a, done && m.winner !== m.a)}${m.pens ? `<div style="font-size:9px;color:var(--fg3);padding:0 8px 6px;letter-spacing:.08em">decided by lots ${m.pens}</div>` : ''}</div>`;
+      }).join('')}</div>`).join('')}</div>`;
+  }
+
+  const fallen = t.eulogies.length ? `<div class="slabel" style="margin-top:18px">the fallen</div>
+    ${[...t.eulogies].reverse().map(e => `<div style="font-size:11px;color:var(--fg2);line-height:1.7;font-style:italic;border-left:2px solid var(--border);padding-left:10px;margin-bottom:8px"><span style="color:var(--danger);font-style:normal;font-size:10px;letter-spacing:.1em;text-transform:uppercase">${e.stage}</span><br>${e.text}</div>`).join('')}` : '';
+
+  el.innerHTML = banner + groupsHtml + bracketHtml + fallen;
+}
+
+function renderTournamentOwner() {
+  const el = document.getElementById('tournamentOwner'); if (!el) return;
+  const t = state.tournament;
+  let status, btns;
+  if (!t) {
+    status = 'no tournament is underway — the league runs as an endless round-robin.';
+    btns = `<button class="good" onclick="startTournament()">begin the tournament</button>`;
+  } else if (t.phase === 'complete') {
+    const ch = state.teams.find(x => x.id === t.champion);
+    status = `tournament ${t.number} is complete — ${ch ? ch.name : 'the winners'} are champions.`;
+    btns = `<button class="good" onclick="startTournament()">begin a new tournament</button><button class="danger" onclick="dissolveTournament()">dissolve</button>`;
+  } else {
+    const slot = tournamentNextSlot();
+    status = `tournament ${t.number} underway — ${t.phase === 'group' ? 'group stage' : 'knockout'}${slot ? ', next: ' + slot.label : ''}. simulate round plays the next batch of matches.`;
+    btns = `<button class="danger" onclick="dissolveTournament()">dissolve tournament</button>`;
+  }
+  el.innerHTML = `<div style="font-size:11px;color:var(--fg2);line-height:1.7;margin-bottom:4px">${status}</div>
+    <div style="font-size:10px;color:var(--fg3);line-height:1.6">groups of ~4 play each other once; the top two from each group advance (best of the rest fill the bracket to a power of two). knockouts are single elimination — ties are settled by lots. knocked-out nations stop playing. squads are sealed while a tournament runs.</div>
+    <div class="brow">${btns}</div>`;
+}
+
 function runSimBatch() {
   const input = document.getElementById('batchRoundCount');
   const n = Math.max(1, Math.min(38, parseInt(input ? input.value : 5) || 5));
   if (state.teams.length < 2) { flash('need 2+ teams'); return; }
   if (state.activeEvent) { flash('end the active event before batch simulating'); return; }
+  if (tourActive()) {
+    let c = 0;
+    for (let i = 0; i < n && tourActive(); i++) { runSim(); c++; }
+    flash(`batch complete — ${c} tournament round${c!==1?'s':''} simulated — now at round ${state.roundNum}`);
+    return;
+  }
   let count = 0;
   for (let i = 0; i < n; i++) {
     // Run the core sim logic inline (no feast/event routing)
@@ -1614,9 +2101,9 @@ function runSimBatch() {
       const aDef = aR.filter(p=>p.pos==='defender').reduce((s,p)=>s+calcScore(p),0);
       const aGk  = aR.filter(p=>p.pos==='goalie').reduce((s,p)=>s+calcScore(p),0);
 
-      const homeBoost = Math.floor(Math.random()*10) + 3;
-      const hPow = hAtk*2 + hMid - (aDef+aGk+aMid*0.5) + Math.floor(Math.random()*80) + 20 + homeBoost;
-      const aPow = aAtk*2 + aMid - (hDef+hGk+hMid*0.5) + Math.floor(Math.random()*80) + 20;
+      const adj = racialMatchAdjust(h.id, a.id);
+      const hPow = hAtk*2 + hMid - (aDef+aGk+aMid*0.5) + Math.floor(Math.random()*80) + 20 + adj.homeBoost - adj.aCouncil;
+      const aPow = aAtk*2 + aMid - (hDef+hGk+hMid*0.5) + Math.floor(Math.random()*80) + 20 + adj.awayBoost - adj.hCouncil;
 
       const g = {
         home: h.name, away: a.name, homeId: h.id, awayId: a.id,
@@ -1688,7 +2175,7 @@ function runSim() {
         round:state.roundNum, isFeast:true,
         weather:{name:weather.name,icon:weather.icon,color:weather.color,desc:weather.desc,roll:weather.roll}
       };
-      g.report = '🔥 FEAST OF THE BEAST — ' + generateReport(g);
+      g.report = '🔥 FEAST OF THE EMPTY CHAIR — ' + generateReport(g);
       if (g._potmId) { if(!state.potmCounts)state.potmCounts={}; state.potmCounts[g._potmId]=(state.potmCounts[g._potmId]||0)+1; g.potmId=g._potmId; delete g._potmId; }
       state.games.push(g);
 
@@ -1711,13 +2198,25 @@ function runSim() {
       if (!remaining && !(state.pendingSacrifices||[]).length) {
         state.activeEvent = null; state.feastQueue = []; state.feastResults = [];
         saveState(); renderOwner();
-        flash('🔥 the feast of the beast is complete');
+        flash('🔥 the feast of the empty chair is complete');
       }
     }
     return; // don't run normal sim during feast
   }
 
   // ── NORMAL SIM ────────────────────────────────────────────────────────────
+  if (state.tournament && state.tournament.phase === 'complete') {
+    flash('the tournament is over — begin a new one or dissolve it from the owner tab');
+    return;
+  }
+  const tourMode = tourActive();
+  let slot;
+  if (tourMode) {
+    // Tournament rounds come from the groups / bracket, not the endless round-robin
+    slot = tournamentNextSlot();
+    if (!slot) { flash('the tournament has no matches left to play'); return; }
+    state.roundNum = (state.roundNum||0) + 1;
+  } else {
   // Always regenerate schedule locally — Firebase corrupts nested arrays on round-trip
   const scheduleTeamIds = JSON.stringify((state.scheduleTeamIds||[]));
   const currentTeamIds  = JSON.stringify(state.teams.map(t=>t.id));
@@ -1733,9 +2232,11 @@ function runSim() {
 
   // Pick which schedule slot to play (cycle back to start after full rotation)
   const schedIdx = (state.scheduleRound || 0) % schedule.length;
-  const slot = schedule[schedIdx];
+  slot = schedule[schedIdx];
   state.scheduleRound = schedIdx + 1;
   // Do NOT store schedule in state — it gets corrupted by Firebase
+  }
+  const gamesBefore = state.games.length;
 
   // Roll weather once for the round
   const weather = rollWeather();
@@ -1804,9 +2305,9 @@ function runSim() {
     const aDef = aFinal.filter(p=>p.pos==='defender').reduce((s,p)=>s+calcScore(p),0);
     const aGk  = aFinal.filter(p=>p.pos==='goalie').reduce((s,p)=>s+calcScore(p),0);
 
-    const homeBoost = Math.floor(Math.random()*10) + 3; // 3–12 point home advantage
-    const hPow = hAtk*2 + hMid - (aDef+aGk+aMid*0.5) + Math.floor(Math.random()*80) + 20 + homeBoost;
-    const aPow = aAtk*2 + aMid - (hDef+hGk+hMid*0.5) + Math.floor(Math.random()*80) + 20;
+    const adj = racialMatchAdjust(h.id, a.id); // 3–12pt home advantage, adjusted for racial traits
+    const hPow = hAtk*2 + hMid - (aDef+aGk+aMid*0.5) + Math.floor(Math.random()*80) + 20 + adj.homeBoost - adj.aCouncil;
+    const aPow = aAtk*2 + aMid - (hDef+hGk+hMid*0.5) + Math.floor(Math.random()*80) + 20 + adj.awayBoost - adj.hCouncil;
 
     const g = {
       home: h.name, away: a.name, homeId: h.id, awayId: a.id,
@@ -1831,10 +2332,14 @@ function runSim() {
       g.potmId = g._potmId;
       delete g._potmId;
     }
+    if (tourMode) tournamentDecorateGame(g, slot);
     state.games.push(g);
   }
 
-  saveState(); renderLeague(); renderStandings();
+  let tourNote = '';
+  if (tourMode) tourNote = tournamentAdvance(slot, state.games.slice(gamesBefore)).join(' — ');
+
+  saveState(); renderLeague(); renderStandings(); renderTeams();
   const byeTeamName = slot.byeId ? (state.teams.find(t=>t.id===slot.byeId)||{name:'?'}).name : null;
 
   // Auto-end single-round events
@@ -1844,33 +2349,32 @@ function runSim() {
     state.activeEvent = null;
     saveState(); renderOwner();
   }
-  flash(`round ${state.roundNum} — weather: ${weather.name}${byeTeamName?' — bye: '+byeTeamName:''}${eventNote}`);
+  flash(`round ${state.roundNum}${tourMode?' — '+slot.label:''} — weather: ${weather.name}${byeTeamName?' — bye: '+byeTeamName:''}${eventNote}${tourNote?' — '+tourNote:''}`);
 }
 
-function showCreateTeam() { showTeamModal(null); }
 function showEditTeam(id) { showTeamModal(state.teams.find(t=>t.id===id)); }
 
 function showTeamModal(existing) {
-  const isNew = !existing;
-  const selColor = existing ? (existing.color || existing.colors?.[0] || '#e8e8e8') : '#e8e8e8';
-  const selEmoji = existing ? (existing.emoji || '') : '';
+  if (!existing) return;
+  const selColor = existing.color || existing.colors?.[0] || '#e8e8e8';
+  const selEmoji = existing.emoji || '';
   document.getElementById('modalMount').innerHTML = `
     <div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
-      <div class="modal-title">${isNew?'create a new team':'edit team'}</div>
-      <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">team name</div>
-        <input type="text" id="tname" value="${existing?existing.name:''}" placeholder="the void walkers" maxlength="32"></div>
+      <div class="modal-title">edit nation</div>
+      <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">nation name</div>
+        <input type="text" id="tname" value="${existing.name}" placeholder="the void walkers" maxlength="32"></div>
       <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">manager name</div>
-        <input type="text" id="tmanager" value="${existing?existing.manager||'':''}" placeholder="e.g. rook ashfield" maxlength="40"></div>
+        <input type="text" id="tmanager" value="${existing.manager||''}" placeholder="e.g. rook ashfield" maxlength="40"></div>
       <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">home ground</div>
-        <input type="text" id="tground" value="${existing?existing.homeGround||'':''}" placeholder="e.g. null arena" maxlength="40"></div>
+        <input type="text" id="tground" value="${existing.homeGround||''}" placeholder="e.g. null arena" maxlength="40"></div>
       <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">motto</div>
-        <input type="text" id="tmotto" value="${existing?existing.motto||'':''}" placeholder="from nothing, everything" maxlength="60"></div>
-      <div style="margin-bottom:14px"><div class="elabel" style="margin-bottom:6px">team color (pick one)</div>
+        <input type="text" id="tmotto" value="${existing.motto||''}" placeholder="from nothing, everything" maxlength="60"></div>
+      <div style="margin-bottom:14px"><div class="elabel" style="margin-bottom:6px">nation color (pick one)</div>
         <div class="color-picker">${COLORS.map(c=>`<div class="sw${c===selColor?' sel':''}" style="background:${c}" data-c="${c}" onclick="toggleSw(this)"></div>`).join('')}</div></div>
-      <div style="margin-bottom:18px"><div class="elabel" style="margin-bottom:6px">team emblem</div>
+      <div style="margin-bottom:18px"><div class="elabel" style="margin-bottom:6px">nation emblem</div>
         <div style="display:flex;flex-wrap:wrap;gap:6px">${EMOJIS.map(e=>`<span onclick="toggleEmoji(this)" data-e="${e}" style="font-size:24px;cursor:pointer;padding:4px 6px;border:2px solid ${e===selEmoji?'var(--fg)':'transparent'};border-radius:4px;transition:border-color .1s;line-height:1">${e}</span>`).join('')}</div></div>
       <div class="brow">
-        <button class="good" onclick="saveTeam(${isNew},'${existing?existing.id:''}')">${isNew?'create team':'save changes'}</button>
+        <button class="good" onclick="saveTeam(false,'${existing.id}')">save changes</button>
         <button onclick="closeModal()">cancel</button>
       </div>
     </div></div>`;
@@ -1888,7 +2392,7 @@ function toggleEmoji(el) {
 
 function saveTeam(isNew, existingId) {
   const name = document.getElementById('tname').value.trim();
-  if (!name) { flash('team needs a name'); return; }
+  if (!name) { flash('nation needs a name'); return; }
   const motto = document.getElementById('tmotto').value.trim();
   const manager = document.getElementById('tmanager').value.trim();
   const homeGround = document.getElementById('tground').value.trim();
@@ -1896,15 +2400,196 @@ function saveTeam(isNew, existingId) {
   const color = colorEl ? colorEl.dataset.c : '#e8e8e8';
   const emojiEl = [...document.querySelectorAll('[data-e]')].find(e => e.style.borderColor && e.style.borderColor !== 'transparent');
   const emoji = emojiEl ? emojiEl.dataset.e : '';
-  if (isNew) {
-    const id = 't'+Date.now();
-    state.teams.push({id, name, motto, manager, homeGround, color, emoji, colors:[color]});
-    sessionStorage.setItem('uwc_myteam', id);
-  } else {
-    const idx = state.teams.findIndex(t=>t.id===existingId);
-    if (idx>=0) state.teams[idx] = {id:existingId, name, motto, manager, homeGround, color, emoji, colors:[color]};
-  }
+  const idx = state.teams.findIndex(t=>t.id===existingId);
+  if (idx>=0) state.teams[idx] = {...state.teams[idx], name, motto, manager, homeGround, color, emoji, colors:[color]};
   saveState(); closeModal(); render();
+}
+
+// ─── RACE CREATION WIZARD ────────────────────────────────────────────────
+let raceWizard = null;
+
+function openRaceWizard() {
+  raceWizard = {
+    step: 1,
+    name: '', manager: '', homeGround: '', motto: '', color: COLORS[0], emoji: '',
+    raceName: '',
+    statPoints: { spd:50, str:50, def:50, vis:50, stm:50 },
+    traits: [],
+    seedWords: ['', '', ''],
+  };
+  renderRaceWizard();
+}
+
+function closeRaceWizard() { raceWizard = null; closeModal(); }
+
+function renderRaceWizard() {
+  if (!raceWizard) return;
+  const w = raceWizard;
+  let body = '';
+  if (w.step === 1) body = wizardStep1();
+  else if (w.step === 2) body = wizardStep2();
+  else if (w.step === 3) body = wizardStep3();
+  else body = wizardStep4();
+  document.getElementById('modalMount').innerHTML = `
+    <div class="overlay" onclick="if(event.target===this)closeRaceWizard()"><div class="modal" style="max-width:540px">
+      <div class="modal-title">found a nation — step ${w.step} of 4</div>
+      ${body}
+    </div></div>`;
+}
+
+function wizardStep1() {
+  const w = raceWizard;
+  return `
+    <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">nation name</div>
+      <input type="text" value="${w.name}" placeholder="the thornreach concord" maxlength="32" oninput="raceWizard.name=this.value"></div>
+    <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">manager name</div>
+      <input type="text" value="${w.manager}" placeholder="e.g. rook ashfield" maxlength="40" oninput="raceWizard.manager=this.value"></div>
+    <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">home ground</div>
+      <input type="text" value="${w.homeGround}" placeholder="e.g. null arena" maxlength="40" oninput="raceWizard.homeGround=this.value"></div>
+    <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">motto</div>
+      <input type="text" value="${w.motto}" placeholder="from nothing, everything" maxlength="60" oninput="raceWizard.motto=this.value"></div>
+    <div style="margin-bottom:14px"><div class="elabel" style="margin-bottom:6px">nation color</div>
+      <div class="color-picker">${COLORS.map(c=>`<div class="sw${c===w.color?' sel':''}" style="background:${c}" onclick="raceWizard.color='${c}';renderRaceWizard()"></div>`).join('')}</div></div>
+    <div style="margin-bottom:18px"><div class="elabel" style="margin-bottom:6px">nation emblem</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">${EMOJIS.map(e=>`<span onclick="raceWizard.emoji='${e}';renderRaceWizard()" style="font-size:24px;cursor:pointer;padding:4px 6px;border:2px solid ${e===w.emoji?'var(--fg)':'transparent'};border-radius:4px;line-height:1">${e}</span>`).join('')}</div></div>
+    <div class="brow">
+      <button class="good" onclick="wizardNext(1)">next: design your race →</button>
+      <button onclick="closeRaceWizard()">cancel</button>
+    </div>`;
+}
+
+function wizardStep2() {
+  const w = raceWizard;
+  const total = ['spd','str','def','vis','stm'].reduce((s,k)=>s+w.statPoints[k],0);
+  const remaining = STAT_POOL_TOTAL - total;
+  const remColor = remaining===0 ? 'var(--good)' : remaining<0 ? 'var(--danger)' : 'var(--warn)';
+  const rows = state.stats.map(s => `
+    <div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px">
+        <span class="elabel">${s.name}</span><span id="statVal_${s.id}" style="color:var(--fg2)">${w.statPoints[s.id]}</span>
+      </div>
+      <input type="range" min="${STAT_MIN}" max="${STAT_MAX}" value="${w.statPoints[s.id]}" style="width:100%" oninput="wizardStatInput('${s.id}', +this.value)">
+    </div>`).join('');
+  return `
+    <div style="margin-bottom:10px"><div class="elabel" style="margin-bottom:5px">race name</div>
+      <input type="text" value="${w.raceName}" placeholder="e.g. the sunken kin" maxlength="40" oninput="raceWizard.raceName=this.value"></div>
+    <div class="notice" id="statRemaining" style="margin:10px 0;color:${remColor}">points remaining: ${remaining}</div>
+    ${rows}
+    <div class="brow">
+      <button onclick="wizardBack(2)">← back</button>
+      <button class="good" onclick="wizardNext(2)">next: choose traits →</button>
+    </div>`;
+}
+
+function wizardStatInput(statId, val) {
+  if (!raceWizard) return;
+  raceWizard.statPoints[statId] = val;
+  const total = ['spd','str','def','vis','stm'].reduce((s,k)=>s+raceWizard.statPoints[k],0);
+  const remaining = STAT_POOL_TOTAL - total;
+  const remEl = document.getElementById('statRemaining');
+  if (remEl) {
+    remEl.textContent = `points remaining: ${remaining}`;
+    remEl.style.color = remaining===0 ? 'var(--good)' : remaining<0 ? 'var(--danger)' : 'var(--warn)';
+  }
+  const numEl = document.getElementById('statVal_'+statId);
+  if (numEl) numEl.textContent = val;
+}
+
+function wizardStep3() {
+  const w = raceWizard;
+  const cards = TRAITS.map(t => {
+    const sel = w.traits.includes(t.id);
+    const disabled = !sel && w.traits.length >= 2;
+    return `<div class="trait-card${sel?' sel':''}${disabled?' disabled':''}" onclick="${disabled?'':`toggleTrait('${t.id}')`}">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px">
+        <div style="font-weight:700;font-size:12px">${t.name}</div>
+        <div style="font-size:9px;color:var(--fg3);text-transform:uppercase;letter-spacing:.08em;white-space:nowrap">${t.category}</div>
+      </div>
+      <div style="font-size:11px;color:var(--fg2);margin:4px 0;font-style:italic">${t.flavor}</div>
+      <div style="font-size:10px;color:var(--fg3)">${t.mech}</div>
+    </div>`;
+  }).join('');
+  return `
+    <div class="notice" style="margin-bottom:10px">choose exactly 2 traits (${w.traits.length}/2 selected)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:360px;overflow-y:auto;margin-bottom:14px">${cards}</div>
+    <div class="brow">
+      <button onclick="wizardBack(3)">← back</button>
+      <button class="good" onclick="wizardNext(3)">next: name your people →</button>
+    </div>`;
+}
+
+function toggleTrait(id) {
+  const w = raceWizard; if (!w) return;
+  const i = w.traits.indexOf(id);
+  if (i>=0) w.traits.splice(i,1);
+  else if (w.traits.length<2) w.traits.push(id);
+  renderRaceWizard();
+}
+
+function wizardStep4() {
+  const w = raceWizard;
+  const traitDefs = w.traits.map(id=>TRAITS.find(t=>t.id===id)).filter(Boolean);
+  return `
+    <div class="notice" style="margin-bottom:12px">seed words flavor your people's names — optional, up to 3</div>
+    ${[0,1,2].map(i=>`<input type="text" value="${w.seedWords[i]||''}" placeholder="e.g. reed, drowned, tide" maxlength="20" style="margin-bottom:8px" oninput="raceWizard.seedWords[${i}]=this.value">`).join('')}
+    <div style="margin:14px 0;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);font-size:11px;color:var(--fg2)">
+      <div style="font-weight:700;margin-bottom:4px">${w.raceName || 'unnamed people'}</div>
+      <div>${traitDefs.map(t=>t.name).join(' // ') || 'no traits chosen'}</div>
+    </div>
+    <div class="brow">
+      <button onclick="wizardBack(4)">← back</button>
+      <button class="good" onclick="finalizeRaceWizard()">generate nation</button>
+    </div>`;
+}
+
+function wizardNext(fromStep) {
+  const w = raceWizard; if (!w) return;
+  if (fromStep === 1) {
+    if (!w.name.trim()) { flash('your nation needs a name'); return; }
+  }
+  if (fromStep === 2) {
+    const total = ['spd','str','def','vis','stm'].reduce((s,k)=>s+w.statPoints[k],0);
+    if (total !== STAT_POOL_TOTAL) { flash(`allocate exactly ${STAT_POOL_TOTAL} points (currently ${total})`); return; }
+  }
+  if (fromStep === 3) {
+    if (w.traits.length !== 2) { flash('choose exactly 2 traits'); return; }
+  }
+  w.step = fromStep + 1;
+  renderRaceWizard();
+}
+
+function wizardBack(fromStep) {
+  if (!raceWizard) return;
+  raceWizard.step = fromStep - 1;
+  renderRaceWizard();
+}
+
+function finalizeRaceWizard() {
+  const w = raceWizard; if (!w) return;
+  const id = 't' + Date.now();
+  state.teams.push({ id, name: w.name.trim(), motto: w.motto.trim(), manager: w.manager.trim(), homeGround: w.homeGround.trim(), color: w.color, emoji: w.emoji, colors: [w.color] });
+  if (!state.races) state.races = {};
+  state.races[id] = {
+    raceName: w.raceName.trim() || 'unnamed people',
+    statPoints: { ...w.statPoints },
+    traits: [...w.traits],
+    seedWords: w.seedWords.filter(Boolean),
+  };
+  generateSquadForTeam(id, false);
+  sessionStorage.setItem('uwc_myteam', id);
+  const raceName = state.races[id].raceName;
+  raceWizard = null;
+  saveState(); closeModal(); render();
+  flash(`the ${raceName} gather at the fire — squad generated`);
+}
+
+function regenerateSquad(teamId) {
+  if (!state.races || !state.races[teamId]) { flash('no race data for this nation'); return; }
+  if (tourActive() && tourEntered(teamId)) { flash('the squads are sealed while the tournament runs'); return; }
+  if (!confirm('reroll this squad? the current players will be replaced.')) return;
+  generateSquadForTeam(teamId, true);
+  saveState(); render();
+  flash('the squad has been rerolled');
 }
 
 function closeModal() { document.getElementById('modalMount').innerHTML = ''; }
@@ -1918,9 +2603,8 @@ function doSwitchTab(name) {
   document.querySelectorAll('.tc').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
   document.getElementById('tab-'+name).classList.add('active');
-  const map = {players:0, draft:1, teams:2, league:3, standings:4, owner:5};
+  const map = {players:0, teams:1, league:2, standings:3, owner:4};
   document.querySelectorAll('.tab')[map[name]].classList.add('active');
-  if (name==='draft') renderDraft();
   if (name==='owner') renderOwner();
   if (name==='league') renderLeague();
   if (name==='teams') renderTeams();
@@ -1976,12 +2660,12 @@ function renderEventStatus() {
 
   const ev = state.activeEvent;
   const labels = {
-    bloodsport: '🩸 blood sport day is active — wins scored during this event count triple',
-    feast: '🔥 feast of the beast — ' + (state.pendingSacrifices||[]).length + ' team(s) must sacrifice on the teams page',
-    feast_sacrifice: '🔥 feast of the beast — ' + (state.pendingSacrifices||[]).length + ' team(s) must sacrifice on the teams page',
-    narrowing: '🌀 the narrowing is set — will apply on next simulated round then end automatically',
-    inversion: '👁 the inversion is set — will apply on next simulated round then end automatically',
-    reckoning: '⚡ the reckoning is set — all teams play all teams on next simulated round',
+    bloodsport: '🩸 the wild hunt is active — wins scored during this event count triple',
+    feast: '🔥 feast of the empty chair — ' + (state.pendingSacrifices||[]).length + ' team(s) must sacrifice on the teams page',
+    feast_sacrifice: '🔥 feast of the empty chair — ' + (state.pendingSacrifices||[]).length + ' team(s) must sacrifice on the teams page',
+    narrowing: '🌀 the shortest day is set — will apply on next simulated round then end automatically',
+    inversion: '👁 the turning is set — will apply on next simulated round then end automatically',
+    reckoning: '⚡ the gathering is set — all teams play all teams on next simulated round',
   };
 
   if (ev) {
@@ -1999,6 +2683,7 @@ function renderEventStatus() {
 
 function startEvent(type) {
   if (state.activeEvent) { flash('stop the current event first'); return; }
+  if (tourActive() && (type === 'feast' || type === 'reckoning')) { flash('that rite cannot be held while the tournament runs — it would play nations that have already fallen'); return; }
   if (type === 'feast') {
     runFeastOfTheBeast();
   } else if (type === 'reckoning') {
@@ -2007,7 +2692,7 @@ function startEvent(type) {
     // bloodsport, narrowing, inversion — just set the flag
     state.activeEvent = type;
     saveState(); render();
-    flash({bloodsport:'🩸 blood sport day begins', narrowing:'🌀 the narrowing is set', inversion:'👁 the inversion is set'}[type]||type);
+    flash({bloodsport:'🩸 the wild hunt begins', narrowing:'🌀 the shortest day is set', inversion:'👁 the turning is set'}[type]||type);
   }
 }
 
@@ -2158,7 +2843,7 @@ function runReckoning() {
         round:state.roundNum, isReckoning:true,
         weather:{name:weather.name,icon:weather.icon,color:weather.color,desc:weather.desc,roll:weather.roll}
       };
-      g.report = '⚡ THE RECKONING — ' + generateReport(g);
+      g.report = '⚡ THE GATHERING — ' + generateReport(g);
       if (g._potmId) { if(!state.potmCounts)state.potmCounts={}; state.potmCounts[g._potmId]=(state.potmCounts[g._potmId]||0)+1; g.potmId=g._potmId; delete g._potmId; }
       state.games.push(g);
     }
@@ -2166,11 +2851,22 @@ function runReckoning() {
 
   state.activeEvent = null;
   saveState(); renderLeague(); renderStandings(); renderOwner();
-  flash(`⚡ the reckoning — round ${state.roundNum} — all ${state.teams.length*(state.teams.length-1)/2} matchups played — weather: ${weather.name}`);
+  flash(`⚡ the gathering — round ${state.roundNum} — all ${state.teams.length*(state.teams.length-1)/2} matchups played — weather: ${weather.name}`);
 }
+
+(function buildLights(){
+  const el = document.getElementById('lights'); if (!el) return;
+  const cols = ['#ff4444','#ffcc44','#44ff88','#44ccff'];
+  let h = '';
+  for (let i = 0; i < 38; i++) {
+    // roughly one bulb in fourteen is dead. nobody replaces them.
+    const dead = Math.random() < 0.07;
+    h += `<span class="bulb${dead?' dead':''}" style="--c:${cols[i%4]};--d:${(2+Math.random()*3).toFixed(2)}s;--dl:-${(Math.random()*4).toFixed(2)}s"></span>`;
+  }
+  el.innerHTML = h;
+})();
 
 loadState();
 render();
 </script>
 </body>
-</html>
