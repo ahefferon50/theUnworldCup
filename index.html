@@ -1,4 +1,5 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -198,7 +199,7 @@ button:disabled{opacity:.35;pointer-events:none}
   </div>
   <div class="ticker" id="ticker">loading...</div>
   <div class="tabs">
-    <button class="tab active" onclick="switchTab('players')">players</button>
+    <button class="tab active" id="tabBtn-players" onclick="switchTab('players')">players</button>
     <button class="tab" onclick="switchTab('teams')">teams</button>
     <button class="tab" onclick="switchTab('league')">league</button>
     <button class="tab" onclick="switchTab('standings')">standings</button>
@@ -228,13 +229,20 @@ button:disabled{opacity:.35;pointer-events:none}
 
   <div id="tab-league" class="tc">
     <div class="section">
-      <div class="slabel">upcoming schedule</div>
+      <div id="leagueTourWrap" style="display:none">
+        <div class="slabel">the tournament</div>
+        <div id="leagueTournamentPanel"></div>
+        <div class="divider"></div>
+      </div>
+      <div class="slabel" id="scheduleLabel">upcoming schedule</div>
       <div id="scheduleGrid"></div>
+      <div id="h2hWrap">
+        <div class="divider"></div>
+        <div class="slabel">head-to-head results</div>
+        <div class="h2h-wrap" id="h2hGrid"></div>
+      </div>
       <div class="divider"></div>
-      <div class="slabel">head-to-head results</div>
-      <div class="h2h-wrap" id="h2hGrid"></div>
-      <div class="divider"></div>
-      <div class="slabel">match dispatches</div>
+      <div class="slabel" id="dispatchLabel">match dispatches</div>
       <div id="fixtureLog"></div>
     </div>
   </div>
@@ -292,6 +300,9 @@ button:disabled{opacity:.35;pointer-events:none}
         <button class="primary" onclick="savePlayers()">save all players</button>
       </div>
       <div class="divider"></div>
+      <div class="slabel">visibility</div>
+      <div class="card"><div id="visibilityOwner"></div></div>
+      <div class="divider"></div>
       <div class="slabel">the tournament</div>
       <div class="card"><div id="tournamentOwner"></div></div>
       <div class="divider"></div>
@@ -338,7 +349,7 @@ button:disabled{opacity:.35;pointer-events:none}
 <script>
 const STORAGE_KEY = 'unworldcup_v1';
 const COLORS = ['#ff4444','#ff6a00','#ffcc44','#c8ff44','#44ff88','#44ffdd','#44ccff','#4488ff','#8844ff','#cc44ff','#ff44cc','#ffffff','#aaaaaa','#555555','#ff9999','#99ffcc','#99ddff','#c0392b','#1e8449','#d4af37','#c0c8d8','#a8d8ea','#6b1f2a','#0f3d2e'];
-const EMOJIS = ['🦊','🐺','🦁','🐯','🐻','🦝','🐗','🦌','🐢','🦅','🦉','🦇','🐙','🦑','🦈','🐊','🦎','👾','🌵','🌚','👻','🔮','🎄','🕯️','🔔','🎁','❄️','⛄','🌟','🧦','🪵'];
+const EMOJIS = ['🧝','🧝‍♀️','🧝‍♂️','🎅','🤶','🧑‍🎄','⛄','☃️','❄️','🌨️','🎄','🦌','🎁','🔔','🕯️','🌟','⭐','🧦','🧣','🧤','🪵','🍪','🥛','🍬','🛷','🐧','🐻‍❄️','🦉','🐺','🦊','🧚','🕊️','🪄','🔮','🧌','👺','👻','🌚'];
 const BASE_SQUAD_SIZE = 14;
 const POSITION_RATIO = {attacker:2, midfielder:2, defender:2, goalie:1};
 
@@ -930,6 +941,7 @@ function playerValue(p) {
 function fmtVal(v) { return `$${(+v).toFixed(1)}M`; }
 
 function render() {
+  applyVisibility();
   updateTicker();
   renderPlayers();
   renderTeams();
@@ -1193,10 +1205,18 @@ function applyEventStyling() {
 
 function renderLeague() {
   applyEventStyling();
+  const only = !!state.tournamentOnlyLeague;
+  const _wrap = document.getElementById('leagueTourWrap'); if (_wrap) _wrap.style.display = only ? '' : 'none';
+  const _h2hWrap = document.getElementById('h2hWrap'); if (_h2hWrap) _h2hWrap.style.display = only ? 'none' : '';
+  const _sl = document.getElementById('scheduleLabel'); if (_sl) _sl.textContent = only ? 'next matches' : 'upcoming schedule';
+  const _dl = document.getElementById('dispatchLabel'); if (_dl) _dl.textContent = only ? 'tournament dispatches' : 'match dispatches';
+  if (only) renderTournamentPanel('leagueTournamentPanel');
   // ── Schedule ────────────────────────────────────────────────────────────
   const sg = document.getElementById('scheduleGrid');
   if (sg && tourActive()) {
     sg.innerHTML = tournamentScheduleHtml();
+  } else if (sg && only) {
+    sg.innerHTML = `<div class="notice">${state.tournament && state.tournament.phase === 'complete' ? 'the tournament has run its course' : 'the tournament has not yet begun'}</div>`;
   } else if (sg) {
     const teams = state.teams;
     if (teams.length < 2) {
@@ -1291,8 +1311,8 @@ function renderLeague() {
   tbl += '</table>';
   h2h.innerHTML = tbl;
 
-  const games = [...(state.games||[])].reverse();
-  if (!games.length) { fl.innerHTML = '<div class="notice">no matches played yet</div>'; return; }
+  const games = [...(state.games||[])].filter(g => !only || g.tourId).reverse();
+  if (!games.length) { fl.innerHTML = `<div class="notice">${only ? 'no tournament matches played yet' : 'no matches played yet'}</div>`; return; }
 
   const byRound = {};
   games.forEach(g => { const r=g.round||1; if(!byRound[r])byRound[r]=[]; byRound[r].push(g); });
@@ -1314,6 +1334,7 @@ function renderLeague() {
 
     const fixturesHtml = rGames.map(g => `
       <div class="fixture">
+        ${g.matchName ? `<div style="font-size:10px;color:var(--warn);letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px">❄ ${escHtml(g.matchName)} ❄</div>` : ''}
         <div class="fix-teams">
           <div style="flex:1;font-size:13px;font-weight:700">${g.home}</div>
           <div class="fix-score">${g.homeScore} – ${g.awayScore}</div>
@@ -1405,6 +1426,7 @@ function renderOwner() {
   renderPlayerEditor();
   renderEventStatus();
   renderTournamentOwner();
+  renderVisibilityOwner();
 }
 
 function renderInjuryManager() {
@@ -1756,13 +1778,29 @@ function knockoutRoundName(matchCount) {
   return `the round of ${matchCount * 2}`;
 }
 
-function startTournament() {
-  if (tourActive()) { flash('a tournament is already underway'); return; }
-  if (state.teams.length < 4) { flash('a tournament needs at least 4 nations'); return; }
-  if (state.activeEvent) { flash('end the active event before beginning the tournament'); return; }
-  const noSquad = state.teams.find(t => !Object.values(state.draftedBy).includes(t.id));
-  if (noSquad) { flash(`${noSquad.name} has no squad — every nation needs players`); return; }
-  if (!confirm('begin the tournament? nations are drawn into groups, squads are sealed, and nations knocked out stop playing.')) return;
+let tourStartArmed = false;
+function tournamentBlockers() {
+  const b = [];
+  if (tourActive()) b.push('a tournament is already underway');
+  if (state.teams.length < 4) b.push(`it needs at least 4 nations — there ${state.teams.length === 1 ? 'is' : 'are'} ${state.teams.length}`);
+  if (state.activeEvent) b.push('a special event is active — stop it under "special events" first');
+  const noSquad = state.teams.filter(t => !Object.values(state.draftedBy).includes(t.id));
+  if (noSquad.length) b.push(`no squad yet: ${noSquad.map(t => t.name).join(', ')}`);
+  return b;
+}
+function armTournamentStart() {
+  if (tournamentBlockers().length) { renderTournamentOwner(); return; }
+  tourStartArmed = true;
+  renderTournamentOwner();
+}
+function cancelTournamentStart() { tourStartArmed = false; renderTournamentOwner(); }
+
+function startTournament(confirmed) {
+  const blockers = tournamentBlockers();
+  if (blockers.length) { tourStartArmed = false; renderTournamentOwner(); flash("can't begin yet — " + blockers[0]); return; }
+  // inline confirmation instead of a native dialog (dialogs can be silently blocked)
+  if (!confirmed) { armTournamentStart(); return; }
+  tourStartArmed = false;
 
   const ids = shuffle(state.teams.map(t => t.id));
   const n = ids.length;
@@ -1812,13 +1850,13 @@ function tournamentNextSlot() {
     const md = Math.min(...open.map(f => f.md));
     const fx = open.filter(f => f.md === md);
     const maxMd = Math.max(...t.fixtures.map(f => f.md));
-    return { stage: 'group', label: `group stage · matchday ${md} of ${maxMd}`, pairs: fx.map(f => [f.h, f.a]), tags: fx.map(f => f.group), fixtureIds: fx.map(f => f.id), byeId: null };
+    return { stage: 'group', label: `group stage · matchday ${md} of ${maxMd}`, pairs: fx.map(f => [f.h, f.a]), tags: fx.map(f => f.group), names: fx.map(f => f.name || ''), fixtureIds: fx.map(f => f.id), byeId: null };
   }
   if (t.phase === 'knockout') {
     const r = t.bracket.find(r => r.matches.some(m => !m.winner));
     if (!r) return null;
     const ms = r.matches.filter(m => !m.winner);
-    return { stage: 'knockout', label: r.name, roundName: r.name, pairs: ms.map(m => [m.h, m.a]), tags: ms.map(() => ''), matchIds: ms.map(m => m.id), byeId: null };
+    return { stage: 'knockout', label: r.name, roundName: r.name, pairs: ms.map(m => [m.h, m.a]), tags: ms.map(() => ''), names: ms.map(m => m.name || ''), matchIds: ms.map(m => m.id), byeId: null };
   }
   return null;
 }
@@ -1894,6 +1932,10 @@ function finishGroupStage(t, roundGames) {
 function tournamentDecorateGame(g, slot) {
   const t = state.tournament;
   g.tourId = t.id; g.stage = slot.stage; g.stageLabel = slot.label;
+  const named = slot.stage === 'group'
+    ? (t.fixtures || []).find(f => slot.fixtureIds.includes(f.id) && f.h === g.homeId && f.a === g.awayId)
+    : (t.bracket || []).flatMap(r => r.matches || []).find(m => slot.matchIds.includes(m.id) && m.h === g.homeId && m.a === g.awayId);
+  if (named && named.name) g.matchName = named.name;
   if (slot.stage !== 'knockout') return;
   if (g.homeScore === g.awayScore) {
     let hp = 0, ap = 0;
@@ -1913,6 +1955,12 @@ function tournamentDecorateGame(g, slot) {
 // Called once per simulated tournament round, after the games are in state.games.
 // Records results, eliminates losers, and moves the tournament to its next phase.
 function tournamentAdvance(slot, roundGames) {
+  const notes = _tournamentAdvanceCore(slot, roundGames);
+  const t = state.tournament;
+  if (t && t.autoName) autoNameMatches(t);
+  return notes;
+}
+function _tournamentAdvanceCore(slot, roundGames) {
   const t = tourNorm(state.tournament);
   const notes = [];
   if (slot.stage === 'group') {
@@ -1960,13 +2008,13 @@ function tournamentScheduleHtml() {
       <div style="flex:1">${tourLabel(h)}</div>
       <div style="font-size:10px;color:var(--fg3);padding:0 6px;text-align:center">${slot.tags[i] ? slot.tags[i] + ' · ' : ''}vs</div>
       <div style="flex:1;text-align:right">${tourLabel(a)}</div>
-    </div>`).join('');
+    </div>${slot.names && slot.names[i] ? `<div style="font-size:10px;color:var(--warn);letter-spacing:.12em;text-transform:uppercase;text-align:center;padding:3px 0 6px">❄ ${escHtml(slot.names[i])} ❄</div>` : ''}`).join('');
   return `<div style="font-size:10px;color:var(--warn);letter-spacing:.15em;text-transform:uppercase;margin-bottom:4px">round ${(state.roundNum || 0) + 1} <span style="color:var(--good)">// next</span> — ${slot.label}</div>
     <div style="background:var(--bg2);border:1px solid var(--border);padding:8px 12px">${rows}</div>`;
 }
 
-function renderTournamentPanel() {
-  const el = document.getElementById('tournamentPanel'); if (!el) return;
+function renderTournamentPanel(targetId) {
+  const el = document.getElementById(targetId || 'tournamentPanel'); if (!el) return;
   const t = state.tournament;
   if (!t) { el.innerHTML = '<div class="notice">no tournament has been called — the league runs as an endless round-robin until the owner begins one</div>'; return; }
   tourNorm(t);
@@ -2013,7 +2061,7 @@ function renderTournamentPanel() {
       <div class="bround"><div style="font-size:10px;color:var(--fg3);letter-spacing:.15em;text-transform:uppercase;margin-bottom:6px">${r.name}</div>
       ${r.matches.map(m => {
         const done = !!m.winner;
-        return `<div class="bmatch">${teamRow(m.h, done ? m.sh : '', done && m.winner === m.h, done && m.winner !== m.h)}${teamRow(m.a, done ? m.sa : '', done && m.winner === m.a, done && m.winner !== m.a)}${m.pens ? `<div style="font-size:9px;color:var(--fg3);padding:0 8px 6px;letter-spacing:.08em">decided by lots ${m.pens}</div>` : ''}</div>`;
+        return `<div class="bmatch">${teamRow(m.h, done ? m.sh : '', done && m.winner === m.h, done && m.winner !== m.h)}${teamRow(m.a, done ? m.sa : '', done && m.winner === m.a, done && m.winner !== m.a)}${m.pens ? `<div style="font-size:9px;color:var(--fg3);padding:0 8px 6px;letter-spacing:.08em">decided by lots ${m.pens}</div>` : ''}</div>`.replace('<div class="bmatch">', () => `<div class="bmatch">${m.name ? `<div style="font-size:9px;color:var(--warn);letter-spacing:.12em;text-transform:uppercase;padding:5px 8px 0">${escHtml(m.name)}</div>` : ''}`);
       }).join('')}</div>`).join('')}</div>`;
   }
 
@@ -2023,17 +2071,100 @@ function renderTournamentPanel() {
   el.innerHTML = banner + groupsHtml + bracketHtml + fallen;
 }
 
+// ── VISIBILITY TOGGLES (owner) ───────────────────────────────────────────────
+function applyVisibility() {
+  const hide = !!state.hidePlayersTab;
+  const btn = document.getElementById('tabBtn-players'); if (btn) btn.style.display = hide ? 'none' : '';
+  const pane = document.getElementById('tab-players');
+  if (hide && pane && pane.classList.contains('active')) doSwitchTab('teams');
+}
+function toggleHidePlayersTab() {
+  state.hidePlayersTab = !state.hidePlayersTab;
+  saveState(); render();
+  flash(state.hidePlayersTab ? 'the players tab is hidden' : 'the players tab is visible again');
+}
+function toggleTournamentOnly() {
+  state.tournamentOnlyLeague = !state.tournamentOnlyLeague;
+  saveState(); render();
+  flash(state.tournamentOnlyLeague ? 'the league tab now shows only the tournament' : 'the league tab shows everything again');
+}
+function renderVisibilityOwner() {
+  const el = document.getElementById('visibilityOwner'); if (!el) return;
+  const row = (label, status, color, btnLabel, fn) => `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+    <div style="flex:1;min-width:180px"><div style="font-size:12px;font-weight:700">${label}</div><div style="font-size:11px;color:${color}">${status}</div></div>
+    <button style="padding:6px 14px;font-size:10px" onclick="${fn}">${btnLabel}</button></div>`;
+  el.innerHTML =
+    row('players tab', state.hidePlayersTab ? 'hidden from everyone' : 'visible', state.hidePlayersTab ? 'var(--danger)' : 'var(--good)', state.hidePlayersTab ? 'show it' : 'hide it', 'toggleHidePlayersTab()') +
+    row('league tab', state.tournamentOnlyLeague ? 'tournament only — regular-season schedule, head-to-head and match log are hidden' : 'everything (regular season + tournament)', state.tournamentOnlyLeague ? 'var(--warn)' : 'var(--good)', state.tournamentOnlyLeague ? 'show everything' : 'tournament only', 'toggleTournamentOnly()') +
+    `<div style="font-size:10px;color:var(--fg3);line-height:1.6">hiding the players tab does not remove anything — you can still edit players from this owner tab.</div>`;
+}
+
+// ── MATCH NAMES ──────────────────────────────────────────────────────────────
+function escHtml(v) { return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+const NAME_ADJ = ['The Frostbite','The Hollow','The Candlelit','The Bitter','The Silent','The Last','The Mistletoe','The Wassail','The Tinsel','The Evergreen','The Long-Table','The Ashen','The Gilded','The Midnight','The Unwrapped','The Snowbound'];
+const NAME_NOUN = ['Derby','Showdown','Reckoning','Vigil','Gathering','Standoff','Feast','Grudge','Cup','Procession','Affair','Quarrel','Toast','Hunt','Wager'];
+const FINAL_NAMES = ['The Longest Night','The Last Candle','The Final Gathering','The Midwinter Final','The Empty Chair'];
+
+function setMatchName(kind, id, val) {
+  const t = tourNorm(state.tournament); if (!t) return;
+  const m = kind === 'f' ? t.fixtures.find(f => f.id === id) : t.bracket.flatMap(r => r.matches).find(x => x.id === id);
+  if (!m) return;
+  m.name = String(val || '').trim().slice(0, 60);
+  saveState(); // no re-render: keeps the cursor in the input
+}
+function autoNameMatches(t, forceAll) {
+  tourNorm(t);
+  const used = new Set([...t.fixtures, ...t.bracket.flatMap(r => r.matches)].map(m => m.name).filter(Boolean));
+  const fresh = (pool) => {
+    for (let i = 0; i < 60; i++) { const n = pool(); if (!used.has(n)) { used.add(n); return n; } }
+    const n = pool() + ' II'; used.add(n); return n;
+  };
+  const gen = () => `${rnd(NAME_ADJ)} ${rnd(NAME_NOUN)}`;
+  let count = 0;
+  t.fixtures.filter(f => !f.done && (forceAll || !f.name)).forEach(f => { f.name = fresh(gen); count++; });
+  t.bracket.forEach(r => r.matches.filter(m => !m.winner && (forceAll || !m.name)).forEach(m => {
+    m.name = fresh(r.matches.length === 1 ? () => rnd(FINAL_NAMES) : gen); count++;
+  }));
+  return count;
+}
+function nameTheUnnamed() {
+  const t = state.tournament; if (!t) return;
+  const n = autoNameMatches(t, false);
+  saveState(); render();
+  flash(n ? `${n} match${n !== 1 ? 'es' : ''} named` : 'every upcoming match already has a name');
+}
+function toggleAutoName(on) {
+  const t = state.tournament; if (!t) return;
+  t.autoName = !!on;
+  if (on) autoNameMatches(t, false);
+  saveState(); render();
+  flash(on ? 'matches will be named automatically as they are drawn' : 'automatic naming off');
+}
+
 function renderTournamentOwner() {
   const el = document.getElementById('tournamentOwner'); if (!el) return;
   const t = state.tournament;
   let status, btns;
+  const startRow = (label, extra) => {
+    const blockers = tournamentBlockers();
+    if (blockers.length) {
+      return `<button class="good" disabled>${label}</button>${extra || ''}
+        <div style="width:100%;font-size:11px;color:var(--warn);line-height:1.7;margin-top:4px">can't begin yet:<br>${blockers.map(x => '• ' + escHtml(x)).join('<br>')}</div>`;
+    }
+    if (tourStartArmed) {
+      return `<div style="width:100%;border:1px solid var(--warn);padding:10px 12px;font-size:11px;color:var(--fg2);line-height:1.7">
+        draw ${state.teams.length} nations into groups, seal every squad, and start knocking nations out?
+        <div class="brow" style="margin-top:8px"><button class="good" onclick="startTournament(true)">yes — begin</button><button onclick="cancelTournamentStart()">cancel</button></div></div>`;
+    }
+    return `<button class="good" onclick="armTournamentStart()">${label}</button>${extra || ''}`;
+  };
   if (!t) {
     status = 'no tournament is underway — the league runs as an endless round-robin.';
-    btns = `<button class="good" onclick="startTournament()">begin the tournament</button>`;
+    btns = startRow('begin the tournament');
   } else if (t.phase === 'complete') {
     const ch = state.teams.find(x => x.id === t.champion);
     status = `tournament ${t.number} is complete — ${ch ? ch.name : 'the winners'} are champions.`;
-    btns = `<button class="good" onclick="startTournament()">begin a new tournament</button><button class="danger" onclick="dissolveTournament()">dissolve</button>`;
+    btns = startRow('begin a new tournament', `<button class="danger" onclick="dissolveTournament()">dissolve</button>`);
   } else {
     const slot = tournamentNextSlot();
     status = `tournament ${t.number} underway — ${t.phase === 'group' ? 'group stage' : 'knockout'}${slot ? ', next: ' + slot.label : ''}. simulate round plays the next batch of matches.`;
@@ -2041,7 +2172,28 @@ function renderTournamentOwner() {
   }
   el.innerHTML = `<div style="font-size:11px;color:var(--fg2);line-height:1.7;margin-bottom:4px">${status}</div>
     <div style="font-size:10px;color:var(--fg3);line-height:1.6">groups of ~4 play each other once; the top two from each group advance (best of the rest fill the bracket to a power of two). knockouts are single elimination — ties are settled by lots. knocked-out nations stop playing. squads are sealed while a tournament runs.</div>
-    <div class="brow">${btns}</div>`;
+    <div class="brow">${btns}</div>${renderMatchNamer(t)}`;
+}
+
+function renderMatchNamer(t) {
+  if (!t || t.phase === 'complete') return '';
+  tourNorm(t);
+  const rows = [];
+  const teamName = id => { const x = state.teams.find(tm => tm.id === id); return x ? x.name : '?'; };
+  const row = (kind, id, where, h, a, name) => `<div style="display:grid;grid-template-columns:minmax(120px,1fr) minmax(140px,1.2fr);gap:8px;align-items:center;margin-bottom:6px">
+      <div style="font-size:11px;line-height:1.4"><span style="color:var(--fg3);font-size:9px;letter-spacing:.1em;text-transform:uppercase">${escHtml(where)}</span><br>${escHtml(teamName(h))} <span style="color:var(--fg3)">vs</span> ${escHtml(teamName(a))}</div>
+      <input type="text" maxlength="60" placeholder="name this match…" value="${escHtml(name || '')}" onchange="setMatchName('${kind}','${id}',this.value)" style="padding:6px 8px;font-size:11px"></div>`;
+  t.fixtures.filter(f => !f.done).sort((a, b) => a.md - b.md).forEach(f => rows.push(row('f', f.id, `${f.group} · matchday ${f.md}`, f.h, f.a, f.name)));
+  t.bracket.forEach(r => r.matches.filter(m => !m.winner).forEach(m => rows.push(row('k', m.id, r.name, m.h, m.a, m.name))));
+  if (!rows.length) return '';
+  return `<div class="divider" style="margin:16px 0"></div>
+    <div class="slabel" style="margin-bottom:8px">name the matches</div>
+    <div style="font-size:10px;color:var(--fg3);line-height:1.6;margin-bottom:10px">give any upcoming match a name. it shows in the schedule, the bracket and the match dispatch. knockout matches appear here once the round is drawn.</div>
+    <div style="max-height:280px;overflow-y:auto;padding-right:4px">${rows.join('')}</div>
+    <div class="brow" style="align-items:center">
+      <button class="primary" onclick="nameTheUnnamed()">name the unnamed for me</button>
+      <label style="display:flex;align-items:center;gap:6px;font-size:10px;color:var(--fg2);letter-spacing:.06em;text-transform:uppercase;cursor:pointer"><input type="checkbox" ${t.autoName ? 'checked' : ''} onchange="toggleAutoName(this.checked)" style="width:auto"> auto-name matches as they are drawn</label>
+    </div>`;
 }
 
 function runSimBatch() {
@@ -2339,7 +2491,7 @@ function runSim() {
   let tourNote = '';
   if (tourMode) tourNote = tournamentAdvance(slot, state.games.slice(gamesBefore)).join(' — ');
 
-  saveState(); renderLeague(); renderStandings(); renderTeams();
+  saveState(); renderLeague(); renderStandings(); renderTeams(); renderTournamentOwner();
   const byeTeamName = slot.byeId ? (state.teams.find(t=>t.id===slot.byeId)||{name:'?'}).name : null;
 
   // Auto-end single-round events
@@ -2358,6 +2510,7 @@ function showTeamModal(existing) {
   if (!existing) return;
   const selColor = existing.color || existing.colors?.[0] || '#e8e8e8';
   const selEmoji = existing.emoji || '';
+  const emojiList = (selEmoji && !EMOJIS.includes(selEmoji)) ? [selEmoji, ...EMOJIS] : EMOJIS;
   document.getElementById('modalMount').innerHTML = `
     <div class="overlay" onclick="if(event.target===this)closeModal()"><div class="modal">
       <div class="modal-title">edit nation</div>
@@ -2372,7 +2525,7 @@ function showTeamModal(existing) {
       <div style="margin-bottom:14px"><div class="elabel" style="margin-bottom:6px">nation color (pick one)</div>
         <div class="color-picker">${COLORS.map(c=>`<div class="sw${c===selColor?' sel':''}" style="background:${c}" data-c="${c}" onclick="toggleSw(this)"></div>`).join('')}</div></div>
       <div style="margin-bottom:18px"><div class="elabel" style="margin-bottom:6px">nation emblem</div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px">${EMOJIS.map(e=>`<span onclick="toggleEmoji(this)" data-e="${e}" style="font-size:24px;cursor:pointer;padding:4px 6px;border:2px solid ${e===selEmoji?'var(--fg)':'transparent'};border-radius:4px;transition:border-color .1s;line-height:1">${e}</span>`).join('')}</div></div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px">${emojiList.map(e=>`<span onclick="toggleEmoji(this)" data-e="${e}" style="font-size:24px;cursor:pointer;padding:4px 6px;border:2px solid ${e===selEmoji?'var(--fg)':'transparent'};border-radius:4px;transition:border-color .1s;line-height:1">${e}</span>`).join('')}</div></div>
       <div class="brow">
         <button class="good" onclick="saveTeam(false,'${existing.id}')">save changes</button>
         <button onclick="closeModal()">cancel</button>
@@ -2870,3 +3023,4 @@ loadState();
 render();
 </script>
 </body>
+</html>
