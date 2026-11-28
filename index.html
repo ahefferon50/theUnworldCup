@@ -647,13 +647,13 @@ const TRAITS = [
     flavor:'Bodies packed from snow and animated by something that was only ever meant to be a joke.',
     mech:'Heavy +def, heavy −spd at generation. Cannot be marked injured.',
     statMod:{def:14, spd:-14}, injuryImmune:true },
-  { id:'feral_wilds', name:'Wild Hunt Kin', category:'trait',
+  { id:'feral_wilds', name:'Kin of the Wild Hunt', category:'trait',
     flavor:'They ride out on the longest nights and were never taught to stop.',
     mech:'+stm, −vis at generation. Much wider stat variance — boom-or-bust players.',
     statMod:{stm:10, vis:-10}, varianceMod:12 },
   { id:'twin_souled', name:'Twin-Wicked', category:'trait',
     flavor:'Two flames share every wick, and neither will say which is the guest.',
-    mech:'Small overall point penalty at generation. Some players are born with a second position.',
+    mech:'players are born with a second position.',
     poolMod:-10, twinPosition:true },
   { id:'blood_pact', name:'Bargain-Bound', category:'trait',
     flavor:'Strength granted by winter in exchange for a thing not named at the time.',
@@ -675,7 +675,7 @@ const TRAITS = [
     flavor:'A people governed by readings of the highest star, none of which they fully understand.',
     mech:'+vis, −spd at generation. Holiness has a mandatory floor — devotion to the star cannot be dumped for other gains.',
     statMod:{vis:10, spd:-10}, statFloor:{str:40} },
-  { id:'scavenger_clans', name:'Gleaner Clans', category:'societal',
+  { id:'scavenger_clans', name:'Polar Bear Clans', category:'societal',
     flavor:'Fewer in number, each of them raised on what the feast left behind.',
     mech:'Smaller squad (−4 players), but every player generated is stronger across the board.',
     squadSizeMod:-4, statMod:{spd:6, str:6, def:6, vis:6, stm:6} },
@@ -2606,7 +2606,7 @@ function wizardStep1() {
     <div style="margin-bottom:18px"><div class="elabel" style="margin-bottom:6px">nation emblem</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px">${EMOJIS.map(e=>`<span onclick="raceWizard.emoji='${e}';renderRaceWizard()" style="font-size:24px;cursor:pointer;padding:4px 6px;border:2px solid ${e===w.emoji?'var(--fg)':'transparent'};border-radius:4px;line-height:1">${e}</span>`).join('')}</div></div>
     <div class="brow">
-      <button class="good" onclick="wizardNext(1)">next: design your race →</button>
+      <button class="good" onclick="wizardNext(1)">next: design your nation →</button>
       <button onclick="closeRaceWizard()">cancel</button>
     </div>`;
 }
