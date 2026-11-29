@@ -1154,7 +1154,7 @@ function renderTeams() {
       const tacticBar = isMine ? `<div style="margin-bottom:14px">
         <div class="slabel" style="margin-bottom:8px">team tactics <span style="font-size:9px;color:var(--fg3);letter-spacing:.05em;text-transform:none">(hidden from other teams)</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${[['Tiki Taka — All Out Attack','attacking','var(--danger)'],['Nice and Tidy — Balanced','balanced','var(--warn)'],['Four Four Fucking Two — Defensive','defensive','var(--good)']].map(([label,val,col]) => tacBtn(label,val,col)).join('')}
+          ${[['Charlie Brown Kicks One in From Halfway','attacking','var(--danger)'],['Hot Coco and Peppermint — Balanced','balanced','var(--warn)'],['Snow Four Four Fucking Two — Defensive','defensive','var(--good)']].map(([label,val,col]) => tacBtn(label,val,col)).join('')}
         </div>
         <div style="font-size:9px;color:var(--fg3);letter-spacing:.14em;text-transform:uppercase;margin:12px 0 6px">wild tactics</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1517,11 +1517,11 @@ function renderInjuryManager() {
 
 // ── WILD TACTICS ─────────────────────────────────────────────────────────────
 const WILD_TACTICS = {
-  chaos:    { label: 'Pure Chaos — Let The Dice Decide', col: '#cc88ff',
+  chaos:    { label: '8 Crazy Nights', col: '#cc88ff',
     desc: 'Every stat of every player is randomly multiplied or divided (anywhere from ×1.25 to ×3) for the match. Nobody knows what will happen, including you. Stays selected until you change it.' },
   sabotage: { label: 'Coal In The Stocking — Injure One Of Theirs', col: '#ff8844',
     desc: 'A random healthy player on the opposing team is injured before kickoff — they miss this match and the next. One use: reverts to balanced afterwards. You get no attacking or defensive bonus while it is set.' },
-  heist:    { label: 'The Heist — Steal One, Pay Dearly', col: '#ff4444',
+  heist:    { label: 'The Grinch Comes to Town — Steal One, Pay Dearly', col: '#ff4444',
     desc: 'One of the opposition\'s three best players is stolen and joins your squad permanently. The price: your whole squad plays this match at −30%, and one of your own players is lost to the void. One use: reverts to balanced afterwards.' },
 };
 
