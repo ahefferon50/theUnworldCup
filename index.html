@@ -708,28 +708,80 @@ function racialMatchAdjust(hId, aId) {
   return { homeBoost, awayBoost, hCouncil, aCouncil };
 }
 
-const NAME_PREFIXES = ['Holl','Ivy','Rime','Sleet','Ember','Pine','Frost','Hearth','Mist','Wick','Bell','Cinder','Glim','Tarn','Wren','Norr','Dusk','Hoar','Sol','Nyx','Thorn','Sable'];
-const NAME_SUFFIXES = ['wick','ric','wyn','dor','eth','mere','holt','vane','thane','ryn','gale','moor','fen','wyth','rane','frost','bell','ember','tide','glow'];
-const SURNAME_WORDS = ['Candlewick','Hollowbough','Frostwake','Tinselgrave','Wassailwood','Mistlethorne','Sleetmarch','Hearthless','Evergreene','Snowfall','Bellringer','Ashenhearth','Cinderlamp','Gildmere','Whitebough','Lanternfell','Ashfall','Duskrun','Blackreed','Thistlewood','Rookswood','Farrow'];
+// ── NAME GENERATOR ───────────────────────────────────────────────────────────
+// Names are built by smashing whole words together (Frost + wick → Frostwick),
+// never by chopping letters. Typed seed words/names are used whole, and the
+// partner words are weighted toward ones that sound like what was typed
+// (same opening letters / same ending sound).
+const NAME_LEAD_WORDS = ['Frost','Ember','Holly','Ivy','Hearth','Thorn','Cinder','Ash','Pine','Wren','Rook','Raven','Sable','Dusk','Hollow','Candle','Bell','Snow','Sleet','Rime','Mist','Wick','Gild','Silver','Iron','Stone','Black','White','Red','Grim','Fell','Wolf','Night','Long','Cold','Bitter','Star','Moon','Elder','Birch','Oak','Yew','Tinsel','Lantern','Winter','Midnight','Bright','Pale','Hallow','Briar','Glass','Ward','Crow','Fox'];
+const NAME_END_WORDS = ['wick','fall','wood','moor','bell','light','thorn','brook','field','ward','stone','hollow','wake','tide','glow','bough','vale','holt','mere','shade','gate','song','keep','run','crest','hearth','flame','ash','frost','snow','wolf','fox','crow','wing','hand','heart','tree','born','bane','ridge','march','brand','weaver','walker','singer','ringer','warden'];
 
-function generateFantasyName(seedWords) {
-  const seeds = (seedWords||[]).map(s=>String(s||'').trim()).filter(Boolean);
-  const cap = s => s ? s[0].toUpperCase()+s.slice(1).toLowerCase() : s;
-  let first;
-  if (seeds.length && roll(0.5)) {
-    const w = rnd(seeds);
-    const frag = w.slice(0, Math.max(2, Math.ceil(w.length/2)));
-    first = cap(frag) + rnd(NAME_SUFFIXES);
-  } else {
-    first = rnd(NAME_PREFIXES) + rnd(NAME_SUFFIXES);
+const capWord = w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w;
+
+function parseSeedTokens(seedWords) {
+  const out = [];
+  (seedWords || []).forEach(raw => {
+    (String(raw || '').match(/[\p{L}][\p{L}'’-]*/gu) || []).forEach(t => {
+      const w = t.replace(/^[-'’]+|[-'’]+$/g, '');
+      if (w.length >= 2 && !out.includes(w.toLowerCase())) out.push(w.toLowerCase());
+    });
+  });
+  return out.slice(0, 9);
+}
+
+// pick from a word pool, leaning toward words that sound like a typed seed
+function pickSimilar(pool, tokens) {
+  if (!tokens.length) return rnd(pool);
+  const t = rnd(tokens);
+  const weights = pool.map(w => {
+    const x = w.toLowerCase();
+    let k = 1;
+    if (x[0] === t[0]) k += 3;
+    if (x.slice(0, 2) === t.slice(0, 2)) k += 2;
+    if (x.slice(-2) === t.slice(-2)) k += 3;
+    else if (x.slice(-1) === t.slice(-1)) k += 1;
+    return k;
+  });
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
+  return pool[pool.length - 1];
+}
+
+// join two whole words; retry a few times rather than ever producing clashing
+// letters at the join (moor+rain) or a triple letter (bell+lloyd)
+function smashWords(getA, getB) {
+  let a, b;
+  for (let i = 0; i < 10; i++) {
+    a = getA().toLowerCase(); b = getB().toLowerCase();
+    if (a === b) continue;
+    if (a.slice(-1) === b[0]) continue;
+    return capWord(a + b);
   }
-  let last;
-  if (seeds.length && roll(0.5)) {
-    last = cap(rnd(seeds)) + (roll(0.4) ? rnd(NAME_SUFFIXES) : '');
-  } else {
-    last = rnd(SURNAME_WORDS);
+  return capWord(a + b);
+}
+
+// returns { text, token } — token is the typed word used (if any), so the
+// same typed word is never repeated in both halves of one name
+function makeNamePart(tokens, isFirst, avoid) {
+  const pool = tokens.filter(t => t !== avoid);
+  const useSeed = pool.length && roll(isFirst ? 0.6 : 0.4);
+  if (!useSeed) return { text: smashWords(() => rnd(NAME_LEAD_WORDS), () => rnd(NAME_END_WORDS)), token: null };
+  const t = rnd(pool);
+  if (t.length > 8) return { text: capWord(t), token: t };                // long words/names stay whole
+  if (roll(0.5)) return { text: smashWords(() => t, () => pickSimilar(NAME_END_WORDS, tokens)), token: t };   // typed word + ending word
+  return { text: smashWords(() => pickSimilar(NAME_LEAD_WORDS, tokens), () => t), token: t };                 // lead word + typed word
+}
+
+function generateFantasyName(seedWords, used) {
+  const tokens = parseSeedTokens(seedWords);
+  let name = '';
+  for (let i = 0; i < 30; i++) {
+    const f = makeNamePart(tokens, true, null);
+    name = `${f.text} ${makeNamePart(tokens, false, f.token).text}`;
+    if (!used || !used.has(name)) break;
   }
-  return `${first} ${last}`;
+  if (used) used.add(name);
+  return name;
 }
 
 // Distributes a squad size across attacker/midfielder/defender/goalie using
@@ -794,10 +846,11 @@ function generateSquadForTeam(teamId, isRegenerate) {
   }
 
   const twinSouled = traitDefs.some(t => t.twinPosition);
+  const usedNames = new Set(state.players.map(p => p.name));
   posList.forEach(pos => {
     const id = 'p_' + teamId + '_' + Date.now() + '_' + Math.floor(Math.random()*1e6);
     const stats = statsForNewPlayer(race, traitDefs);
-    const player = { id, name: generateFantasyName(race.seedWords), pos, ...stats };
+    const player = { id, name: generateFantasyName(race.seedWords, usedNames), pos, ...stats };
     if (twinSouled && roll(0.3)) {
       const others = ['attacker','midfielder','defender','goalie'].filter(p2 => p2 !== pos);
       player.secondaryPos = rnd(others);
@@ -1092,14 +1145,21 @@ function renderTeams() {
       </div>` : '';
 
       // Tactics bar — only on your own team, hidden from others
+      const tacBtn = (label, val, col, tip) => {
+        const active = tactic === val;
+        return `<button title="${escHtml(tip || '')}" onclick="setTactics('${t.id}','${val}')" style="flex:1;min-width:120px;padding:8px 4px;font-family:var(--mono);font-size:9px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;border:1px solid ${active?col:'var(--border)'};background:${active?'rgba(255,255,255,0.05)':'none'};color:${active?col:'var(--fg3)'};text-align:center;transition:all .12s">${label}</button>`;
+      };
+      const wildInfo = WILD_TACTICS[tactic];
       const tacticBar = isMine ? `<div style="margin-bottom:14px">
         <div class="slabel" style="margin-bottom:8px">team tactics <span style="font-size:9px;color:var(--fg3);letter-spacing:.05em;text-transform:none">(hidden from other teams)</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${[['Tiki Taka — All Out Attack','attacking','var(--danger)'],['Nice and Tidy — Balanced','balanced','var(--warn)'],['Four Four Fucking Two — Defensive','defensive','var(--good)']].map(([label,val,col])=>{
-            const active = tactic===val;
-            return `<button onclick="setTactics('${t.id}','${val}')" style="flex:1;padding:8px 4px;font-family:var(--mono);font-size:9px;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;border:1px solid ${active?col:'var(--border)'};background:${active?'rgba(255,255,255,0.05)':'none'};color:${active?col:'var(--fg3)'};text-align:center;transition:all .12s">${label}</button>`;
-          }).join('')}
+          ${[['Tiki Taka — All Out Attack','attacking','var(--danger)'],['Nice and Tidy — Balanced','balanced','var(--warn)'],['Four Four Fucking Two — Defensive','defensive','var(--good)']].map(([label,val,col]) => tacBtn(label,val,col)).join('')}
         </div>
+        <div style="font-size:9px;color:var(--fg3);letter-spacing:.14em;text-transform:uppercase;margin:12px 0 6px">wild tactics</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${Object.entries(WILD_TACTICS).map(([val,w]) => tacBtn(w.label, val, w.col, w.desc)).join('')}
+        </div>
+        ${wildInfo ? `<div style="font-size:11px;color:var(--fg2);line-height:1.6;margin-top:8px;font-style:italic;border-left:2px solid ${wildInfo.col};padding-left:10px">${wildInfo.desc}</div>` : ''}
       </div>` : '';
 
       // Pending sacrifice check
@@ -1454,32 +1514,108 @@ function renderInjuryManager() {
     }).join('');
 }
 
-function markInjured(pid) {
+// ── WILD TACTICS ─────────────────────────────────────────────────────────────
+const WILD_TACTICS = {
+  chaos:    { label: 'Pure Chaos — Let The Dice Decide', col: '#cc88ff',
+    desc: 'Every stat of every player is randomly multiplied or divided (anywhere from ×1.25 to ×3) for the match. Nobody knows what will happen, including you. Stays selected until you change it.' },
+  sabotage: { label: 'Coal In The Stocking — Injure One Of Theirs', col: '#ff8844',
+    desc: 'A random healthy player on the opposing team is injured before kickoff — they miss this match and the next. One use: reverts to balanced afterwards. You get no attacking or defensive bonus while it is set.' },
+  heist:    { label: 'The Heist — Steal One, Pay Dearly', col: '#ff4444',
+    desc: 'One of the opposition\'s three best players is stolen and joins your squad permanently. The price: your whole squad plays this match at −30%, and one of your own players is lost to the void. One use: reverts to balanced afterwards.' },
+};
+
+function squadOf(teamId) {
+  return Object.entries(state.draftedBy || {}).filter(([pid, tid]) => tid === teamId)
+    .map(([pid]) => state.players.find(p => p.id === pid)).filter(Boolean);
+}
+
+// Resolves the "one-shot" wild tactics (sabotage, heist) before lineups are built.
+// Returns { notes: [report lines], heat: { teamId: true } } — heat = the heist's match penalty.
+function tacticPreMatch(h, a) {
+  const out = { notes: [], heat: {} };
+  [[h, a], [a, h]].forEach(([me, them]) => {
+    const tac = (state.tactics && state.tactics[me.id]) || 'balanced';
+    if (tac !== 'sabotage' && tac !== 'heist') return;
+    state.tactics[me.id] = 'balanced'; // one use
+    const theirs = squadOf(them.id);
+    const healthy = theirs.filter(p => !(state.injuries || {})[p.id]);
+
+    if (tac === 'sabotage') {
+      if (healthy.length < 7) { out.notes.push(`🧦 ${me.name} reached for the coal and found ${them.name} too thin to bother.`); return; }
+      const victim = rnd(healthy);
+      const r = applyInjury(victim.id, 2);
+      out.notes.push(r.ok
+        ? `🧦 COAL IN THE STOCKING: ${victim.name} of ${them.name} was found injured before kickoff, and the stocking hung on ${me.name}'s door was suspiciously heavy.${r.msg.includes('scarred') ? ' ' + r.msg + '.' : ''}`
+        : `🧦 ${me.name} tried to leave coal in ${victim.name}'s stocking, but ${r.msg}.`);
+      return;
+    }
+
+    // heist
+    const mine = squadOf(me.id);
+    if (theirs.length < 9 || mine.length < 8 || healthy.length < 3) {
+      out.notes.push(`🗝️ ${me.name} planned a heist, but ${them.name} had nothing left worth taking.`);
+      return;
+    }
+    const prize = rnd([...healthy].sort((x, y) => calcScore(y) - calcScore(x)).slice(0, 3));
+    const price = rnd(mine);                 // chosen before the prize joins, so it can never be the prize
+    state.draftedBy[prize.id] = me.id;
+    purgePlayer(price.id);
+    out.heat[me.id] = true;
+    out.notes.push(`🗝️ THE HEIST: ${prize.name} was taken from ${them.name} in the night and now plays for ${me.name}. The price was paid — ${price.name} went into the dark and has not been seen since, and the whole squad took the field shaken.`);
+  });
+  return out;
+}
+
+// Core injury logic shared by the owner's "mark injured" button and the sabotage tactic.
+// healAfter > 0 → the player recovers on their own that many rounds later.
+function applyInjury(pid, healAfter) {
+  const p = state.players.find(pl => pl.id === pid);
+  if (!p) return { ok: false, msg: 'unknown player' };
   const tid = state.draftedBy ? state.draftedBy[pid] : null;
-  if (tid && teamHasTrait(tid,'golem_forged')) {
-    flash('snow-wrought bodies do not break — this player is immune to injury');
-    return;
-  }
+  if (tid && teamHasTrait(tid,'golem_forged')) return { ok: false, msg: 'snow-wrought bodies do not break — this player is immune to injury' };
   if (!state.injuries) state.injuries = {};
   state.injuries[pid] = true;
+  if (healAfter) { if (!state.injuryHeal) state.injuryHeal = {}; state.injuryHeal[pid] = (state.roundNum||0) + healAfter; }
+  else if (state.injuryHeal) delete state.injuryHeal[pid];
   let msg = 'player marked injured';
-  if (tid && teamHasTrait(tid,'blood_pact')) {
-    const p = state.players.find(pl=>pl.id===pid);
-    if (p && !p._scarred) {
-      const fields = ['spd','str','def','vis','stm'];
-      const f = rnd(fields);
-      const statName = (state.stats.find(s=>s.id===f)||{}).name || f;
-      p[f] = Math.max(1, (p[f]||0) - 10);
-      p._scarred = true;
-      msg = `the bargain comes due — ${p.name}'s ${statName} is permanently scarred (-10)`;
-    }
+  if (tid && teamHasTrait(tid,'blood_pact') && !p._scarred) {
+    const f = rnd(['spd','str','def','vis','stm']);
+    const statName = (state.stats.find(s=>s.id===f)||{}).name || f;
+    p[f] = Math.max(1, (p[f]||0) - 10);
+    p._scarred = true;
+    msg = `the bargain comes due — ${p.name}'s ${statName} is permanently scarred (-10)`;
   }
+  return { ok: true, msg };
+}
+
+function markInjured(pid) {
+  const r = applyInjury(pid, 0);
+  if (!r.ok) { flash(r.msg); return; }
   saveState(); renderInjuryManager(); renderTeams(); renderPlayers();
-  flash(msg);
+  flash(r.msg);
+}
+
+// Injuries caused by the sabotage tactic expire on their own.
+function healExpiredInjuries() {
+  const h = state.injuryHeal; if (!h) return;
+  const now = state.roundNum || 0;
+  Object.keys(h).forEach(pid => {
+    if (h[pid] <= now) { if (state.injuries) delete state.injuries[pid]; delete h[pid]; }
+  });
+}
+
+// Removes a player from the league entirely (used by the heist's price and the owner's remove button).
+function purgePlayer(pid) {
+  state.players = state.players.filter(p => p.id !== pid);
+  if (state.draftedBy) delete state.draftedBy[pid];
+  if (state.injuries) delete state.injuries[pid];
+  if (state.injuryHeal) delete state.injuryHeal[pid];
+  if (state.potmCounts) delete state.potmCounts[pid];
 }
 
 function clearInjury(pid) {
   if (state.injuries) delete state.injuries[pid];
+  if (state.injuryHeal) delete state.injuryHeal[pid];
   saveState(); renderInjuryManager(); renderTeams(); renderPlayers();
   flash('injury cleared');
 }
@@ -1541,10 +1677,7 @@ function updatePlayer(id, field, value) {
 }
 
 function removePlayer(id) {
-  state.players = state.players.filter(p=>p.id!==id);
-  if (state.draftedBy) delete state.draftedBy[id];
-  if (state.injuries) delete state.injuries[id];
-  if (state.potmCounts) delete state.potmCounts[id];
+  purgePlayer(id);
   saveState(); render(); flash('player removed');
 }
 
@@ -2371,7 +2504,7 @@ function runSim() {
       state.roundNum = (state.roundNum||0) + 1;
       const weather = rollWeather();
 
-      const hRaw = Object.entries(state.draftedBy).filter(([pid,tid])=>tid===h.id)
+    const hRaw = Object.entries(state.draftedBy).filter(([pid,tid])=>tid===h.id)
         .map(([pid])=>state.players.find(p=>p.id===pid)).filter(p=>p&&!(state.injuries||{})[p.id]);
       const aRaw = Object.entries(state.draftedBy).filter(([pid,tid])=>tid===a.id)
         .map(([pid])=>state.players.find(p=>p.id===pid)).filter(p=>p&&!(state.injuries||{})[p.id]);
@@ -2453,6 +2586,7 @@ function runSim() {
   state.scheduleRound = schedIdx + 1;
   // Do NOT store schedule in state — it gets corrupted by Firebase
   }
+  healExpiredInjuries();
   const gamesBefore = state.games.length;
 
   // Roll weather once for the round
@@ -2468,6 +2602,7 @@ function runSim() {
     const a = state.teams.find(t=>t.id===aId);
     if (!h || !a) continue;
 
+    const pre = tacticPreMatch(h, a); // sabotage / heist resolve before lineups are built
     const hRaw = Object.entries(state.draftedBy).filter(([pid,tid])=>tid===h.id)
       .map(([pid])=>state.players.find(p=>p.id===pid))
       .filter(p => p && !(state.injuries||{})[p.id]); // exclude injured
@@ -2479,8 +2614,10 @@ function runSim() {
 
     const hTac = (state.tactics && state.tactics[h.id]) || 'balanced';
     const aTac = (state.tactics && state.tactics[a.id]) || 'balanced';
-    function applyTactics(players, tac) {
-      return players.map(p => {
+    function applyTactics(players, tac, team) {
+      let up = null, down = null;
+      const stat = f => (state.stats.find(s => s.id === f) || {}).name || f;
+      const result = players.map(p => {
         const q = { ...p };
         if (tac === 'attacking') {
           if (q.pos === 'attacker' || q.pos === 'midfielder') { q.str = Math.min(100, Math.round(q.str * 1.3)); q.spd = Math.min(100, Math.round(q.spd * 1.2)); }
@@ -2488,12 +2625,27 @@ function runSim() {
         } else if (tac === 'defensive') {
           if (q.pos === 'defender' || q.pos === 'goalie')     { q.def = Math.min(100, Math.round(q.def * 1.3)); q.stm = Math.min(100, Math.round(q.stm * 1.2)); }
           if (q.pos === 'attacker' || q.pos === 'midfielder') { q.str = Math.max(0, Math.round(q.str * 0.85)); }
+        } else if (tac === 'chaos') {
+          // every stat is randomly multiplied OR divided, anywhere from ×1.25 to ×3
+          ['spd','str','def','vis','stm'].forEach(f => {
+            const before = q[f] || 0;
+            const factor = 1.25 + Math.random() * 1.75;
+            q[f] = Math.max(1, Math.min(100, Math.round(Math.random() < 0.5 ? before * factor : before / factor)));
+            const ratio = q[f] / Math.max(1, before);
+            if (!up || ratio > up.ratio)     up   = { ratio, name: q.name, stat: stat(f), from: before, to: q[f] };
+            if (!down || ratio < down.ratio) down = { ratio, name: q.name, stat: stat(f), from: before, to: q[f] };
+          });
         }
+        if (pre.heat[team.id]) ['spd','str','def','vis','stm'].forEach(f => { q[f] = Math.max(1, Math.round((q[f] || 0) * 0.7)); });
         return q;
       });
+      if (tac === 'chaos' && up && down) {
+        pre.notes.push(`🎲 PURE CHAOS: ${team.name} abandoned all planning and let the dice decide. ${up.name}'s ${up.stat} rose from ${up.from} to ${up.to}; ${down.name}'s ${down.stat} fell from ${down.from} to ${down.to}.`);
+      }
+      return result;
     }
-    const hP = applyTactics(hR, hTac);
-    const aP = applyTactics(aR, aTac);
+    const hP = applyTactics(hR, hTac, h);
+    const aP = applyTactics(aR, aTac, a);
 
     // Event modifiers applied after weather + tactics
     function applyEventMods(players) {
@@ -2542,6 +2694,7 @@ function runSim() {
       }
     };
     g.report = generateReport(g);
+    if (pre.notes.length) g.report += ' ' + pre.notes.join(' ');
     // track POTM
     if (g._potmId) {
       if (!state.potmCounts) state.potmCounts = {};
@@ -2748,8 +2901,10 @@ function wizardStep4() {
   const w = raceWizard;
   const traitDefs = w.traits.map(id=>TRAITS.find(t=>t.id===id)).filter(Boolean);
   return `
-    <div class="notice" style="margin-bottom:12px">seed words flavor your people's names — optional, up to 3</div>
-    ${[0,1,2].map(i=>`<input type="text" value="${w.seedWords[i]||''}" placeholder="e.g. reed, drowned, tide" maxlength="20" style="margin-bottom:8px" oninput="raceWizard.seedWords[${i}]=this.value">`).join('')}
+    <div class="notice" style="margin-bottom:12px">type words or names you want your people's names to sound like — optional. they are used whole and smashed together with winter words (reed → Reedwick, Frostreed).</div>
+    ${[0,1,2].map(i=>`<input type="text" value="${escHtml(w.seedWords[i]||'')}" placeholder="e.g. reed, drowned, tide" maxlength="40" style="margin-bottom:8px" oninput="raceWizard.seedWords[${i}]=this.value;updateNamePreview()">`).join('')}
+    <div style="margin:10px 0 4px;display:flex;align-items:center;justify-content:space-between"><div class="elabel">sample names</div><button style="padding:4px 10px;font-size:10px" onclick="updateNamePreview()">reroll samples</button></div>
+    <div id="namePreview" style="font-size:12px;color:var(--fg2);line-height:1.9;padding:8px 12px;background:var(--bg3);border:1px solid var(--border)">${previewNamesHtml(w.seedWords)}</div>
     <div style="margin:14px 0;padding:10px 12px;background:var(--bg3);border:1px solid var(--border);font-size:11px;color:var(--fg2)">
       <div style="font-weight:700;margin-bottom:4px">${w.raceName || 'unnamed people'}</div>
       <div>${traitDefs.map(t=>t.name).join(' // ') || 'no traits chosen'}</div>
@@ -2758,6 +2913,16 @@ function wizardStep4() {
       <button onclick="wizardBack(4)">← back</button>
       <button class="good" onclick="finalizeRaceWizard()">generate nation</button>
     </div>`;
+}
+
+function previewNamesHtml(seedWords) {
+  const used = new Set(), names = [];
+  for (let i = 0; i < 8; i++) names.push(generateFantasyName(seedWords, used));
+  return names.map(escHtml).join(' &nbsp;·&nbsp; ');
+}
+function updateNamePreview() {
+  const el = document.getElementById('namePreview');
+  if (el && raceWizard) el.innerHTML = previewNamesHtml(raceWizard.seedWords);
 }
 
 function wizardNext(fromStep) {
