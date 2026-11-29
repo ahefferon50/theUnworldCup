@@ -348,13 +348,13 @@ button:disabled{opacity:.35;pointer-events:none}
   </div>
 </div>
 
-<div id="buildStamp" style="text-align:center;font-size:9px;color:var(--fg3);letter-spacing:.14em;text-transform:uppercase;padding:22px 0 30px;opacity:.55">build 29 nov // wild tactics</div>
+<div id="buildStamp" style="text-align:center;font-size:9px;color:var(--fg3);letter-spacing:.14em;text-transform:uppercase;padding:22px 0 30px;opacity:.55">build 29 nov // snowman + names</div>
 <div id="modalMount"></div>
 
 <script>
 const STORAGE_KEY = 'unworldcup_v1';
 const COLORS = ['#ff4444','#ff6a00','#ffcc44','#c8ff44','#44ff88','#44ffdd','#44ccff','#4488ff','#8844ff','#cc44ff','#ff44cc','#ffffff','#aaaaaa','#555555','#ff9999','#99ffcc','#99ddff','#c0392b','#1e8449','#d4af37','#c0c8d8','#a8d8ea','#6b1f2a','#0f3d2e'];
-const EMOJIS = ['🧝','🧝‍♀️','🧝‍♂️','🎅','🤶','🧑‍🎄','⛄','☃️','❄️','🌨️','🎄','🦌','🎁','🔔','🕯️','🌟','⭐','🧦','🧣','🧤','🪵','🍪','🥛','🍬','🛷','🐧','🐻‍❄️','🦉','🐺','🦊','🧚','🕊️','🪄','🔮','🧌','👺','👻','🌚'];
+const EMOJIS = ['🧝','🧝‍♀️','🧝‍♂️','🎅','🤶','🧑‍🎄','⛄','☃️','❄️','🌨️','🎄','🦌','🎁','🔔','🕯️','🌟','⭐','🧦','🧣','🧤','🪵','🍪','🥛','🍬','🛷','🐧','🐻‍❄️','🦉','🐺','🦊','🧚','🕊️','🪄','🔮','👺','👻','🌚'];
 const BASE_SQUAD_SIZE = 14;
 const POSITION_RATIO = {attacker:2, midfielder:2, defender:2, goalie:1};
 
@@ -714,8 +714,17 @@ function racialMatchAdjust(hId, aId) {
 // never by chopping letters. Typed seed words/names are used whole, and the
 // partner words are weighted toward ones that sound like what was typed
 // (same opening letters / same ending sound).
-const NAME_LEAD_WORDS = ['Frost','Ember','Holly','Ivy','Hearth','Thorn','Cinder','Ash','Pine','Wren','Rook','Raven','Sable','Dusk','Hollow','Candle','Bell','Snow','Sleet','Rime','Mist','Wick','Gild','Silver','Iron','Stone','Black','White','Red','Grim','Fell','Wolf','Night','Long','Cold','Bitter','Star','Moon','Elder','Birch','Oak','Yew','Tinsel','Lantern','Winter','Midnight','Bright','Pale','Hallow','Briar','Glass','Ward','Crow','Fox'];
-const NAME_END_WORDS = ['wick','fall','wood','moor','bell','light','thorn','brook','field','ward','stone','hollow','wake','tide','glow','bough','vale','holt','mere','shade','gate','song','keep','run','crest','hearth','flame','ash','frost','snow','wolf','fox','crow','wing','hand','heart','tree','born','bane','ridge','march','brand','weaver','walker','singer','ringer','warden'];
+const NAME_LEAD_WORDS = ['Frost','Rime','Sleet','Snow','Hoar','Ice','Floe','Drift','Thaw','Winter','Midwinter','Hearth','Ember','Cinder','Ash','Soot','Coal','Flint','Spark','Candle','Wick','Taper','Lantern','Torch','Kindle','Tallow','Wax',
+  'Pine','Fir','Spruce','Cedar','Birch','Alder','Rowan','Elder','Holly','Ivy','Yew','Oak','Elm','Thorn','Briar','Bramble','Fern','Moss','Heather','Sorrel','Bracken','Hazel','Willow','Aspen','Larch','Juniper','Mistle','Mallow',
+  'Wren','Rook','Raven','Crow','Owl','Hare','Stag','Hart','Fox','Wolf','Lynx','Badger','Otter','Swan','Finch','Robin','Sparrow','Heron','Moth','Lark','Starling',
+  'Sable','Dusk','Night','Midnight','Gloam','Shade','Black','White','Red','Grey','Pale','Ashen','Hollow','Grim','Fell','Bitter','Cold','Hard','Long','Still','Silent','Hush','Wan','Raw',
+  'Bell','Tinsel','Bauble','Ribbon','Garland','Wreath','Sleigh','Stocking','Kettle','Spice','Cider','Wassail','Nutmeg','Clove','Ginger','Gild','Silver','Gold','Iron','Stone','Glass','Copper','Brass','Pewter','Amber','Jet',
+  'Star','Moon','Comet','Sun','Dawn','Cloud','Gale','Brook','Mire','Marsh','Barrow','Cairn','Grave','Bone','Blood','Salt','Honey','Mead','Bread','Candy'];
+const NAME_END_WORDS = ['wick','fall','wood','moor','bell','light','thorn','brook','field','ward','stone','hollow','wake','tide','glow','bough','vale','holt','mere','shade','gate','song','keep','run','crest','hearth','flame','ash','frost','snow','wolf','fox','crow','wing','hand','heart','tree','born','bane','ridge','march','brand',
+  'weaver','walker','singer','ringer','warden','smith','wright','monger','keeper','caller','carver','binder','sower','reaper','herald','bearer','watcher','dale','fell','ness','combe','bourne','burn','wold','haven','stead','ford','well','spring','water','lake','pool','glen','grove','copse','thicket','garden','orchard','hall','tower','bridge','door','window','fire','candle','dance','tale','whisper','shadow','ghost','bone','blood','eye','foot','tooth','claw','feather','horn','branch','root','leaf','seed','bloom','berry','son','daughter','kin','mantle','lock','hook','spoon','kettle','lamp'];
+const NAME_SINGLE = ['Alder','Briar','Cedar','Rowan','Sorrel','Linden','Juniper','Hazel','Wren','Rook','Fennel','Thistle','Marrow','Tansy','Wisp','Ember','Ivy','Holly','Sable','Rime','Flint','Cinder','Moss','Fern','Bracken','Willow','Aspen','Larch','Birch','Heron','Finch','Robin','Sparrow','Lark','Swan','Hart','Hare','Stag','Otter','Lynx','Hush','Gloam','Taper','Tallow','Ginger','Clove','Nutmeg','Garland','Ribbon','Bauble','Hearth','Mistle','Tinsel','Frost','Ash','Thorn','Gale'];
+const NAME_SURNAMES = ['Candlewick','Hollowbough','Frostwake','Tinselgrave','Wassailwood','Mistlethorne','Sleetmarch','Hearthless','Evergreene','Snowfall','Bellringer','Ashenhearth','Cinderlamp','Gildmere','Whitebough','Lanternfell','Ashfall','Duskrun','Blackreed','Thistlewood','Rookswood','Farrow','Kettleblack','Stockingfell','Garlandhale','Sleighbell','Ribbonwood','Holloway','Wintermere','Greymantle','Thornfield','Emberlane','Cinderby','Fernhollow','Moonwake','Coldharbour','Winterbourne','Hearthstone','Candlemoor','Nightingale','Yewdale','Rimefield','Gloamwick','Pinecrest','Blackthorn','Saltmarsh','Honeywell','Ironwood','Silverbrook','Marrowbone'];
+const NAME_EPITHETS = ['Pale','Hollow','Quiet','Unwrapped','Late','Cold','Kind','Patient','Burnt','Hungry','Watchful','Lamplit','Frostbitten','Silent','Gilded','Unmourned','Last','Second','Unwelcome','Thrice-Warned','Lantern-Eyed','Long-Awaited','Unlit','Returned'];
 
 const capWord = w => w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : w;
 
@@ -748,29 +757,63 @@ function pickSimilar(pool, tokens) {
   return pool[pool.length - 1];
 }
 
-// join two whole words; retry a few times rather than ever producing clashing
-// letters at the join (moor+rain) or a triple letter (bell+lloyd)
-function smashWords(getA, getB) {
+// join two whole words (sep '' = Frostwick, sep '-' = Ash-Briar); retry rather than ever
+// producing clashing letters at the join (moor+rain) or an unwieldy name
+function smashWords(getA, getB, sep) {
+  sep = sep || '';
   let a, b;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 14; i++) {
     a = getA().toLowerCase(); b = getB().toLowerCase();
     if (a === b) continue;
-    if (a.slice(-1) === b[0]) continue;
-    return capWord(a + b);
+    if (!sep && a.slice(-1) === b[0]) continue;
+    if (a.length + b.length > 13) continue;
+    break;
   }
-  return capWord(a + b);
+  return sep ? capWord(a) + sep + capWord(b) : capWord(a + b);
+}
+
+// weighted choice between name shapes: [weight, builder]
+function wpick(items) {
+  let r = Math.random() * items.reduce((t, i) => t + i[0], 0);
+  for (const [w, fn] of items) { r -= w; if (r <= 0) return fn(); }
+  return items[items.length - 1][1]();
 }
 
 // returns { text, token } — token is the typed word used (if any), so the
 // same typed word is never repeated in both halves of one name
 function makeNamePart(tokens, isFirst, avoid) {
   const pool = tokens.filter(t => t !== avoid);
-  const useSeed = pool.length && roll(isFirst ? 0.6 : 0.4);
-  if (!useSeed) return { text: smashWords(() => rnd(NAME_LEAD_WORDS), () => rnd(NAME_END_WORDS)), token: null };
-  const t = rnd(pool);
-  if (t.length > 8) return { text: capWord(t), token: t };                // long words/names stay whole
-  if (roll(0.5)) return { text: smashWords(() => t, () => pickSimilar(NAME_END_WORDS, tokens)), token: t };   // typed word + ending word
-  return { text: smashWords(() => pickSimilar(NAME_LEAD_WORDS, tokens), () => t), token: t };                 // lead word + typed word
+  const L = () => rnd(NAME_LEAD_WORDS), E = () => rnd(NAME_END_WORDS), S = () => rnd(NAME_SINGLE);
+  if (pool.length && roll(isFirst ? 0.55 : 0.4)) {
+    const t = rnd(pool);
+    if (t.length > 8) return { text: capWord(t), token: t };                // long words/names stay whole
+    const text = wpick([
+      [28, () => smashWords(() => t, () => pickSimilar(NAME_END_WORDS, tokens))],   // typed word + ending word
+      [28, () => smashWords(() => pickSimilar(NAME_LEAD_WORDS, tokens), () => t)],  // lead word + typed word
+      [12, () => capWord(t)],                                                       // the typed word on its own
+      [10, () => smashWords(() => t, () => pickSimilar(NAME_SINGLE, tokens))],
+      [10, () => smashWords(() => pickSimilar(NAME_SINGLE, tokens), () => t)],
+      [8,  () => smashWords(() => t, () => pickSimilar(NAME_LEAD_WORDS, tokens), '-')],
+    ]);
+    return { text, token: t };
+  }
+  const text = isFirst ? wpick([
+    [36, () => smashWords(L, E)],
+    [16, () => smashWords(L, L)],
+    [22, () => rnd(NAME_SINGLE)],
+    [8,  () => smashWords(L, L, '-')],
+    [9,  () => smashWords(S, E)],
+    [9,  () => smashWords(L, S)],
+  ]) : wpick([
+    [32, () => smashWords(L, E)],
+    [13, () => smashWords(L, L)],
+    [18, () => rnd(NAME_SURNAMES)],
+    [10, () => smashWords(L, E, '-')],
+    [9,  () => 'the ' + rnd(NAME_EPITHETS)],
+    [9,  () => smashWords(S, E)],
+    [9,  () => smashWords(L, S)],
+  ]);
+  return { text, token: null };
 }
 
 function generateFantasyName(seedWords, used) {
@@ -1154,7 +1197,7 @@ function renderTeams() {
       const tacticBar = isMine ? `<div style="margin-bottom:14px">
         <div class="slabel" style="margin-bottom:8px">team tactics <span style="font-size:9px;color:var(--fg3);letter-spacing:.05em;text-transform:none">(hidden from other teams)</span></div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${[['Charlie Brown Kicks One in From Halfway','attacking','var(--danger)'],['Hot Coco and Peppermint — Balanced','balanced','var(--warn)'],['Snow Four Four Fucking Two — Defensive','defensive','var(--good)']].map(([label,val,col]) => tacBtn(label,val,col)).join('')}
+          ${[['Tiki Taka — All Out Attack','attacking','var(--danger)'],['Nice and Tidy — Balanced','balanced','var(--warn)'],['Four Four Fucking Two — Defensive','defensive','var(--good)']].map(([label,val,col]) => tacBtn(label,val,col)).join('')}
         </div>
         <div style="font-size:9px;color:var(--fg3);letter-spacing:.14em;text-transform:uppercase;margin:12px 0 6px">wild tactics</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1402,7 +1445,7 @@ function renderLeague() {
         ${g.matchName ? `<div style="font-size:10px;color:var(--warn);letter-spacing:.14em;text-transform:uppercase;margin-bottom:6px">❄ ${escHtml(g.matchName)} ❄</div>` : ''}
         <div class="fix-teams">
           <div style="flex:1;font-size:13px;font-weight:700">${g.home}</div>
-          <div class="fix-score">${g.homeScore} – ${g.awayScore}</div>
+          <div class="fix-score">${g.homeScore} – ${g.awayScore}${g.snowman ? ` <span title="the abominable snowman interrupted this match" style="font-size:15px">${SNOWMAN_EMOJI}</span>` : ''}</div>
           <div style="flex:1;text-align:right;font-size:13px;font-weight:700">${g.away}</div>
         </div>
         <div class="fix-report">${g.report||''}</div>
@@ -1515,13 +1558,51 @@ function renderInjuryManager() {
     }).join('');
 }
 
+// ── THE ABOMINABLE SNOWMAN ───────────────────────────────────────────────────
+// Interrupts roughly 1 match in 20 (the odds drift from match to match) and either
+// gives one team a goal or takes one away. Scores are changed before the report is
+// written, so standings, knockouts and the report all agree.
+const SNOWMAN_EMOJI = '🧌';
+const SNOWMAN_BASE_CHANCE = 0.05;
+
+function ordinal(n) {
+  const v = n % 100;
+  if (v >= 11 && v <= 13) return n + 'th';
+  return n + (['th','st','nd','rd'][n % 10] || 'th');
+}
+
+function snowmanVisit(g) {
+  const chance = SNOWMAN_BASE_CHANCE * (0.3 + Math.random() * 1.4); // 1.5% – 8.5%, averaging 5%
+  if (Math.random() >= chance) return '';
+  const options = [{ team: 'home', delta: 1 }, { team: 'away', delta: 1 }];
+  if (g.homeScore > 0) options.push({ team: 'home', delta: -1 });
+  if (g.awayScore > 0) options.push({ team: 'away', delta: -1 });
+  const o = rnd(options);
+  const name = o.team === 'home' ? g.home : g.away;
+  if (o.team === 'home') g.homeScore += o.delta; else g.awayScore += o.delta;
+  const minute = ordinal(1 + Math.floor(Math.random() * 90));
+  g.snowman = { team: o.team === 'home' ? g.homeId : g.awayId, delta: o.delta, minute };
+  const lines = o.delta > 0 ? [
+    `In the ${minute} minute the Abominable Snowman lumbered onto the pitch, stood in front of the goal for an uncomfortable length of time, and left. ${name} were awarded a goal. No one will say who scored it.`,
+    `The Abominable Snowman interrupted play in the ${minute} minute, took the ball, and returned it through the net. The goal stands for ${name}. The officials declined to argue.`,
+    `In the ${minute} minute the Abominable Snowman carried the ball into the net himself, for ${name}. He was applauded by no one and watched by everyone.`,
+    `The ${minute} minute brought a vast shape out of the snow behind the goal. It nodded once at ${name}'s bench and a goal was added to their tally. The scoreboard has not been the same since.`,
+  ] : [
+    `In the ${minute} minute the Abominable Snowman descended on the pitch, ate a goal belonging to ${name}, and wandered off into the stands. The scoreboard has been corrected.`,
+    `The Abominable Snowman swallowed the ball whole in the ${minute} minute, and one of ${name}'s goals went with it. The ball was returned at full time, slightly warm.`,
+    `In the ${minute} minute the Abominable Snowman sat on one of ${name}'s goals. It did not survive.`,
+    `The ${minute} minute: a long cold shadow crossed the pitch and ${name} found themselves a goal short. No one saw it leave.`,
+  ];
+  return `${SNOWMAN_EMOJI} THE ABOMINABLE SNOWMAN: ${rnd(lines)}`;
+}
+
 // ── WILD TACTICS ─────────────────────────────────────────────────────────────
 const WILD_TACTICS = {
-  chaos:    { label: '8 Crazy Nights', col: '#cc88ff',
+  chaos:    { label: 'Pure Chaos — Let The Dice Decide', col: '#cc88ff',
     desc: 'Every stat of every player is randomly multiplied or divided (anywhere from ×1.25 to ×3) for the match. Nobody knows what will happen, including you. Stays selected until you change it.' },
   sabotage: { label: 'Coal In The Stocking — Injure One Of Theirs', col: '#ff8844',
     desc: 'A random healthy player on the opposing team is injured before kickoff — they miss this match and the next. One use: reverts to balanced afterwards. You get no attacking or defensive bonus while it is set.' },
-  heist:    { label: 'The Grinch Comes to Town — Steal One, Pay Dearly', col: '#ff4444',
+  heist:    { label: 'The Heist — Steal One, Pay Dearly', col: '#ff4444',
     desc: 'One of the opposition\'s three best players is stolen and joins your squad permanently. The price: your whole squad plays this match at −30%, and one of your own players is lost to the void. One use: reverts to balanced afterwards.' },
 };
 
@@ -2470,7 +2551,9 @@ function runSimBatch() {
           heroId: weather._heroId || null,
         }
       };
+      const snowNote = snowmanVisit(g);
       g.report = generateReport(g);
+      if (snowNote) g.report += ' ' + snowNote;
       if (g._potmId) {
         if (!state.potmCounts) state.potmCounts = {};
         state.potmCounts[g._potmId] = (state.potmCounts[g._potmId]||0) + 1;
@@ -2694,8 +2777,10 @@ function runSim() {
         heroId: weather._heroId || null,
       }
     };
+    const snowNote = snowmanVisit(g); // the abominable snowman may add or remove a goal
     g.report = generateReport(g);
     if (pre.notes.length) g.report += ' ' + pre.notes.join(' ');
+    if (snowNote) g.report += ' ' + snowNote;
     // track POTM
     if (g._potmId) {
       if (!state.potmCounts) state.potmCounts = {};
